@@ -1,26 +1,91 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #F7FBFA;
+  --foreground: #191C1C;
+  --deep-ocean: #123E46;
+  --sea-green: #17675F;
+  --aqua: #B5DED7;
+  --light-primary: #004E47;
+  --light-surface: #F7FBFA;
+  --light-surface-low: #F0F6F5;
+  --light-surface-container: #E8F1EF;
+  --light-outline-variant: #BEC9C6;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+
+  /* Stitch Sea Land Aquarium Design System Tokens */
+  --color-deep-ocean: #123E46;
+  --color-sea-green: #17675F;
+  --color-aqua: #B5DED7;
+  --color-light-bg: #F7FBFA;
+
+  --color-light-primary: #004E47;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #17675F;
+  --color-light-on-primary-container: #9AE2D8;
+
+  --color-light-secondary: #49635F;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #C9E6E0;
+  --color-light-on-secondary-container: #123E46;
+
+  --color-light-tertiary: #6C3521;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #FFDBCF;
+  --color-light-on-tertiary-container: #52220F;
+
+  --color-light-error: #BA1A1A;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+
+  --color-light-surface: #F7FBFA;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F0F6F5;
+  --color-light-surface-container: #E8F1EF;
+  --color-light-surface-container-high: #DFECEA;
+  --color-light-surface-container-highest: #D5E5E2;
+
+  --color-light-on-surface: #191C1C;
+  --color-light-on-surface-variant: #3F4947;
+  --color-light-outline: #6F7977;
+  --color-light-outline-variant: #BEC9C6;
+
+  --font-display: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
+  --font-headline: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
+  --font-title: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
+  --font-label: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
+  --font-body: var(--font-alata), var(--font-noto-telugu), sans-serif;
+  --font-sans: var(--font-alata), var(--font-noto-telugu), sans-serif;
+  --font-mono: var(--font-source-code-pro), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  background: var(--light-surface);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-alata), var(--font-noto-telugu), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ocean-waves-bg {
+  background-color: #123E46;
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(181, 222, 215, 0.2), transparent 45%),
+    radial-gradient(circle at 82% 75%, rgba(23, 103, 95, 0.45), transparent 50%),
+    linear-gradient(155deg, #0c2b31 0%, #123E46 55%, #17675F 100%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

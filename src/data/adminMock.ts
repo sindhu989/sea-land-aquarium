@@ -1,0 +1,93 @@
+import type { LivestockBatch } from "@/types/aquarium";
+
+export const INITIAL_LIVESTOCK_BATCHES: LivestockBatch[] = [
+  {
+    id: "b-1",
+    batchCode: "BATCH-FW-2612-A",
+    speciesName: "Halfmoon Betta (Male)",
+    scientificName: "Betta splendens",
+    supplier: "Kaveri Ornamental Farms",
+    arrivalDate: "2026-11-20",
+    arrivalCondition: "Active, clean fins, 0 DOA",
+    quantityReceived: 24,
+    mortalityCount: 1,
+    quarantineStart: "2026-11-20",
+    quarantineEnd: "2026-12-04",
+    healthStatus: "Healthy",
+    tankLocation: "Rack A • Vat 04",
+    sizeGrades: "2.2 in, 2.8 in",
+    approvedToSell: true,
+  },
+  {
+    id: "b-2",
+    batchCode: "BATCH-FW-2612-B",
+    speciesName: "Neon Tetra",
+    scientificName: "Paracheirodon innesi",
+    supplier: "Chennai Aqua Breeders",
+    arrivalDate: "2026-11-19",
+    arrivalCondition: "Strong schooling, normal respiration",
+    quantityReceived: 200,
+    mortalityCount: 4,
+    quarantineStart: "2026-11-19",
+    quarantineEnd: "2026-12-03",
+    healthStatus: "Healthy",
+    tankLocation: "Rack B • Tank 11",
+    sizeGrades: "2.5 cm",
+    approvedToSell: true,
+  },
+  {
+    id: "b-3",
+    batchCode: "BATCH-FW-2612-Q",
+    speciesName: "Rummynose Tetra",
+    scientificName: "Hemigrammus rhodostomus",
+    supplier: "Chennai Aqua Breeders",
+    arrivalDate: "2026-12-02",
+    arrivalCondition: "Slight transit stress, pale noses",
+    quantityReceived: 80,
+    mortalityCount: 2,
+    quarantineStart: "2026-12-02",
+    quarantineEnd: "2026-12-16",
+    healthStatus: "Quarantine",
+    tankLocation: "Q-Room • Tank Q3",
+    sizeGrades: "3 cm",
+    approvedToSell: false,
+  },
+  {
+    id: "b-4",
+    batchCode: "BATCH-MR-2612-T",
+    speciesName: "Blue Tang (Juvenile)",
+    scientificName: "Paracanthurus hepatus",
+    supplier: "Marine Hatchery Kochi",
+    arrivalDate: "2026-11-29",
+    arrivalCondition: "2 spots observed on arrival — prophylactic copper bath",
+    quantityReceived: 6,
+    mortalityCount: 0,
+    quarantineStart: "2026-11-29",
+    quarantineEnd: "2026-12-18",
+    healthStatus: "Treatment",
+    tankLocation: "Marine Q • Vat M2",
+    sizeGrades: "2.5 in",
+    approvedToSell: false,
+  },
+];
+
+export const INITIAL_STOCK_MOVEMENTS = [
+  { id: "sm-1", date: "2026-12-07 11:20", sku: "SLA-FWBETTA-001-M", type: "Sale", qty: -1, by: "System (Order #SLA-1042)", note: "Packed & confirmed" },
+  { id: "sm-2", date: "2026-12-06 17:45", sku: "SLA-FWNEON-002-6", type: "Damage/Death", qty: -1, by: "Lakshmi (Livestock Staff)", note: "Daily vat check — swim bladder" },
+  { id: "sm-3", date: "2026-12-05 09:15", sku: "SLA-TNK45-008-KIT", type: "Purchase", qty: 10, by: "Prakash (Inventory)", note: "Opening batch from Studio" },
+  { id: "sm-4", date: "2026-12-04 14:10", sku: "SLA-MRCLWN-004-2", type: "Adjustment", qty: 3, by: "Ramesh (Livestock Mgr)", note: "Quarantine cleared & approved" },
+];
+
+export const INITIAL_AUDIT_LOG = [
+  { id: "al-1", at: "2026-12-07 14:05", actor: "Ramesh (Livestock Manager)", action: "Approved batch BATCH-MR-2612-C (Ocellaris Clownfish) for storefront sale" },
+  { id: "al-2", at: "2026-12-07 10:30", actor: "Sita (Store Manager)", action: "Updated SEALAND10 coupon max discount to ₹500" },
+  { id: "al-3", at: "2026-12-06 18:12", actor: "Anil (Finance & Admin)", action: "Issued Credit Note SLA/2026-27/CN-004 for DOA Claim #DOA-209" },
+  { id: "al-4", at: "2026-12-05 16:40", actor: "Sita (Store Manager)", action: "Verified P2 feature switches remain OFF for Phase 1 launch" },
+];
+
+export const SUPPLIERS_LIST = [
+  { id: "sup-1", name: "Kaveri Ornamental Farms", contact: "+91 98401 11223", terms: "Net 15 Days", leadTime: "3 days", specialty: "Freshwater Bettas & Livebearers" },
+  { id: "sup-2", name: "Chennai Aqua Breeders", contact: "+91 98412 44556", terms: "Prepaid / 7 Days", leadTime: "2 days", specialty: "Tetras, Discus & Shrimp" },
+  { id: "sup-3", name: "Marine Hatchery Kochi", contact: "+91 94470 77889", terms: "Net 7 Days", leadTime: "4 days", specialty: "Captive-Bred Marine Fish & Corals" },
+  { id: "sup-4", name: "Sea Land Hardware Studio", contact: "+91 90001 55443", terms: "Net 30 Days", leadTime: "5 days", specialty: "Rimless Tanks, LEDs & Canisters" },
+];
