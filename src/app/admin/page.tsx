@@ -33,6 +33,7 @@ import {
   Check,
   ExternalLink,
   Menu,
+  RotateCcw,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -56,8 +57,9 @@ type AdminMenu =
   | "categories"
   | "dashboard"
   | "livestock"
-  | "inventory"
   | "orders"
+  | "doa"
+  | "inventory"
   | "finance"
   | "content"
   | "settings";
@@ -71,15 +73,16 @@ const ROLE_ALLOWED_MENUS: Record<StaffRole, AdminMenu[]> = {
     "categories",
     "dashboard",
     "livestock",
-    "inventory",
     "orders",
+    "doa",
+    "inventory",
     "finance",
     "content",
     "settings",
   ],
-  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "inventory"],
+  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "doa", "inventory"],
   Packer: ["dashboard", "orders", "inventory"],
-  "Finance Manager": ["finance", "orders", "dashboard"],
+  "Finance Manager": ["finance", "orders", "doa", "dashboard"],
 };
 
 function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {
@@ -165,16 +168,20 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
     subtitle: "Daily revenue, quarantine gate, packing queue, and low-stock monitoring.",
   },
   livestock: {
-    title: "Livestock Quarantine & Batches",
-    subtitle: "Quarantine clearance rule: batches remain gated until approved by Livestock Manager.",
+    title: "Livestock, Orders & DOA",
+    subtitle: "Manage 14-day quarantine batches, oxygen-packed order dispatch, and Dead-on-Arrival claims.",
   },
   inventory: {
     title: "Inventory & Suppliers",
     subtitle: "Stock movement ledger and approved breeder & hardware vendor directory.",
   },
   orders: {
-    title: "Orders & Packing Station",
-    subtitle: "Oxygen bagging checklist, packing photo log, and live DOA claims queue.",
+    title: "Orders & Oxygen Packing",
+    subtitle: "Manage oxygen-packed order dispatch, checklist verification, and box photo evidence.",
+  },
+  doa: {
+    title: "DOA Claims & Refunds",
+    subtitle: "Review unboxing videos/photos and approve Dead-on-Arrival refunds or replacements.",
   },
   finance: {
     title: "Finance, GST & Profit Summary",
@@ -202,6 +209,8 @@ export default function AdminDashboardPage() {
     addCategory,
     addMediaItem,
     orders,
+    markOrderPacked,
+    approveDoaClaim,
     showToast,
   } = useStore();
 
@@ -241,6 +250,13 @@ export default function AdminDashboardPage() {
   const [pendingUploadCategoryHint, setPendingUploadCategoryHint] = useState("Storefront");
 
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [newBatchSpecies, setNewBatchSpecies] = useState("");
+  const [newBatchScientific, setNewBatchScientific] = useState("");
+  const [newBatchBay, setNewBatchBay] = useState("FW-Bay 03");
+  const [newBatchQty, setNewBatchQty] = useState(30);
+  const [newBatchSupplier, setNewBatchSupplier] = useState(SUPPLIERS_LIST[0]?.name ?? "Kaveri Ornamental Farms");
+  const [newBatchImage, setNewBatchImage] = useState("/images/betta-fish.jpg");
   const [newCategoryNameEn, setNewCategoryNameEn] = useState("");
   const [newCategoryNameTe, setNewCategoryNameTe] = useState("");
   const [newCategoryGroup, setNewCategoryGroup] = useState<CategoryGroup>("equipment");
@@ -591,8 +607,46 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleCreateBatch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBatchSpecies.trim()) {
+      showToast("Please enter species name");
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const twoWeeks = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const nextCode = `BATCH-SLA-${Math.floor(100 + Math.random() * 900)}`;
+    const newBatch: LivestockBatch = {
+      id: `b-${Date.now()}`,
+      batchCode: nextCode,
+      speciesName: newBatchSpecies.trim(),
+      scientificName: newBatchScientific.trim() || "Aquatic Specimen",
+      supplier: newBatchSupplier,
+      arrivalDate: today,
+      arrivalCondition: "Logged in Quarantine — healthy & acclimating",
+      quantityReceived: Math.max(1, newBatchQty),
+      mortalityCount: 0,
+      quarantineStart: today,
+      quarantineEnd: twoWeeks,
+      healthStatus: "Quarantine",
+      tankLocation: newBatchBay,
+      sizeGrades: "Standard",
+      approvedToSell: false,
+      image: newBatchImage,
+      quarantineDay: 1,
+    };
+    setBatches((prev) => [newBatch, ...prev]);
+    addAudit(`Logged new quarantine batch ${nextCode} (${newBatch.speciesName}, ${newBatch.quantityReceived} units)`);
+    showToast(`Logged quarantine batch ${nextCode}`);
+    setNewBatchSpecies("");
+    setNewBatchScientific("");
+    setBatchModalOpen(false);
+  };
+
   const totalDeathsToday = batches.reduce((s, b) => s + (b.mortalityCount > 0 ? 1 : 0), 0);
-  const openDoaClaims = orders.filter((o) => o.status === "DOA claimed").length;
+  const doaOrders = orders.filter((o) => Boolean(o.doaClaim));
+  const openDoaClaims = doaOrders.filter((o) => o.doaClaim?.status === "Under Review").length;
+  const readyToApproveCount = batches.filter((b) => !b.approvedToSell).length;
   const ordersWaitingPacking = orders.filter(
     (o) => o.status === "Confirmed" || o.status === "In packing"
   ).length;
@@ -613,11 +667,13 @@ export default function AdminDashboardPage() {
     id: AdminMenu;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
   }[] = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "livestock", label: "Livestock", icon: Fish },
+    { id: "livestock", label: "Livestock & Quarantine", icon: Fish, badge: batches.length },
+    { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
+    { id: "doa", label: "DOA Claims & Refunds", icon: RotateCcw, badge: openDoaClaims },
     { id: "inventory", label: "Inventory", icon: Boxes },
-    { id: "orders", label: "Orders & Packing", icon: ClipboardCheck },
     { id: "finance", label: "Finance & GST", icon: IndianRupee },
     { id: "content", label: "Content (EN/TE)", icon: FileEdit },
     { id: "settings", label: "Settings & Audit", icon: Settings },
@@ -713,14 +769,21 @@ export default function AdminDashboardPage() {
                     setSearchTerm("");
                     setMobileNavOpen(false);
                   }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
                     active
                       ? "bg-[#17675F] text-white font-semibold shadow-sm"
                       : "text-white/75 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0 text-[#B5DED7]" />
-                  <span className="truncate">{m.label}</span>
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Icon className="w-4 h-4 shrink-0 text-[#B5DED7]" />
+                    <span className="truncate">{m.label}</span>
+                  </span>
+                  {typeof m.badge === "number" && m.badge > 0 && (
+                    <span className="text-[10px] font-mono bg-white/15 text-[#B5DED7] px-2 py-0.5 rounded-full">
+                      {m.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -847,15 +910,27 @@ export default function AdminDashboardPage() {
               <span className="hidden sm:inline">Upload Image</span>
             </button>
 
-            {allowedMenus.includes("products") && (
+            {(currentMenu === "livestock" || currentMenu === "orders" || currentMenu === "doa") &&
+            allowedMenus.includes("livestock") ? (
               <button
                 type="button"
-                onClick={openAddProductModal}
+                onClick={() => setBatchModalOpen(true)}
                 className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add New Product</span>
+                <span>Log Quarantine Batch</span>
               </button>
+            ) : (
+              allowedMenus.includes("products") && (
+                <button
+                  type="button"
+                  onClick={openAddProductModal}
+                  className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add New Product</span>
+                </button>
+              )
             )}
           </div>
         </header>
@@ -909,6 +984,59 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
                   <Images className="w-5 h-5" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Operations KPI Summary Strip for Livestock/Orders/DOA views (Stitch Design) */}
+          {(currentMenu === "livestock" || currentMenu === "orders" || currentMenu === "doa") && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">Active Quarantine Batches</p>
+                  <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                    {batches.length}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                  <Fish className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">Ready to Approve</p>
+                  <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                    {readyToApproveCount}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">Orders Awaiting Pack</p>
+                  <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                    {ordersWaitingPacking}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                  <ClipboardCheck className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">Open DOA Claims</p>
+                  <p className="text-2xl font-bold text-[#884C36] font-mono tabular-nums mt-0.5">
+                    {openDoaClaims}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                  <RotateCcw className="w-5 h-5" />
                 </div>
               </div>
             </div>
@@ -1329,99 +1457,137 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 5: LIVESTOCK QUARANTINE & BATCHES */}
+          {/* VIEW 5: LIVESTOCK QUARANTINE & BATCHES (Stitch Table) */}
           {currentMenu === "livestock" && (
             <div className="space-y-4">
               <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-extrabold text-lg text-[#123E46]">
-                    Livestock Quarantine Tracker &amp; Ready-to-Sell Approval
+                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                    Livestock Quarantine Batches ({batches.length})
                   </h2>
-                  <p className="text-xs text-slate-500">
-                    Rule: No batch can be sold on the website until quarantine completes and the Livestock Manager approves.
+                  <p className="text-xs text-[#3F4947]">
+                    14-Day Quarantine Policy: No batch goes live on the storefront until mortality stabilizes and Livestock Manager approves.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportCsv(
-                      "livestock-batches.csv",
-                      ["Batch", "Species", "Vat Location", "Received", "Deaths", "Health Status", "Approved"],
-                      batches.map((b) => [
-                        b.batchCode,
-                        b.speciesName,
-                        b.tankLocation,
-                        b.quantityReceived,
-                        b.mortalityCount,
-                        b.healthStatus,
-                        b.approvedToSell ? "Yes" : "No",
-                      ])
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export CSV
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBatchModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold px-4 py-2 rounded-full cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Log Quarantine Batch
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        "livestock-batches.csv",
+                        ["Batch", "Species", "Vat Location", "Received", "Deaths", "Health Status", "Approved"],
+                        batches.map((b) => [
+                          b.batchCode,
+                          b.speciesName,
+                          b.tankLocation,
+                          b.quantityReceived,
+                          b.mortalityCount,
+                          b.healthStatus,
+                          b.approvedToSell ? "Yes" : "No",
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-4 py-2 rounded-full cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Export CSV
+                  </button>
+                </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
-                {batches.map((b) => (
-                  <div key={b.id} className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="text-xs font-mono font-bold text-[#004E47]">{b.batchCode}</span>
-                        <h3 className="font-extrabold text-base text-[#123E46]">{b.speciesName}</h3>
-                        <p className="text-xs italic text-slate-500">{b.scientificName} • {b.supplier}</p>
-                      </div>
-                      <span
-                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                          b.healthStatus === "Healthy"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : b.healthStatus === "Treatment"
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {b.healthStatus}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs bg-[#F7FBFA] p-3 rounded-xl">
-                      <div><strong>Location:</strong> {b.tankLocation}</div>
-                      <div><strong>Live Count:</strong> {b.quantityReceived - b.mortalityCount} / {b.quantityReceived}</div>
-                      <div><strong>Quarantine:</strong> {b.quarantineStart} → {b.quarantineEnd}</div>
-                      <div><strong>Mortality:</strong> {b.mortalityCount} deaths</div>
-                    </div>
-
-                    <p className="text-xs text-slate-600">
-                      <strong>Arrival Note:</strong> {b.arrivalCondition}
-                    </p>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleRecordMortality(b.id)}
-                        className="inline-flex items-center gap-1 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-2 rounded-xl cursor-pointer"
-                      >
-                        <Skull className="w-3.5 h-3.5" /> +1 Daily Death
-                      </button>
-
-                      {!b.approvedToSell ? (
-                        <button
-                          type="button"
-                          onClick={() => handleApproveBatch(b.id)}
-                          className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl cursor-pointer ml-auto"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve to Sell
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 ml-auto">
-                          <ShieldCheck className="w-4 h-4" /> Live on Storefront
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+              <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                      <th className="py-3.5 px-4">Batch &amp; Species</th>
+                      <th className="py-3.5 px-4">Quarantine Bay</th>
+                      <th className="py-3.5 px-4">Day</th>
+                      <th className="py-3.5 px-4">Live / Mortality</th>
+                      <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E8F1EF]">
+                    {batches.map((b) => {
+                      const liveCount = Math.max(0, b.quantityReceived - b.mortalityCount);
+                      const statusBadge = b.approvedToSell
+                        ? "bg-[#B5DED7] text-[#123E46]"
+                        : b.healthStatus === "Treatment"
+                        ? "bg-[#FFDAD6] text-[#93000A]"
+                        : "bg-[#FFDBCF] text-[#52220F]";
+                      const statusText = b.approvedToSell
+                        ? "Approved for Sale"
+                        : b.healthStatus === "Treatment"
+                        ? "Treatment"
+                        : "In Quarantine";
+                      return (
+                        <tr key={b.id} className="hover:bg-[#F7FBFA] transition">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={b.image ?? "/images/betta-fish.jpg"}
+                                alt={b.speciesName}
+                                className="w-12 h-12 rounded-lg object-cover border border-[#BEC9C6] bg-[#F0F6F5] shrink-0"
+                              />
+                              <div>
+                                <p className="font-semibold text-[#191C1C] leading-snug">{b.speciesName}</p>
+                                <p className="text-xs font-mono text-[#3F4947]">
+                                  {b.batchCode} • {b.supplier}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-xs font-semibold text-[#191C1C]">
+                            {b.tankLocation}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#123E46] tabular-nums">
+                            {b.quarantineDay ?? 14}/14
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-xs tabular-nums whitespace-nowrap">
+                            <span className="text-[#17675F] font-semibold">{liveCount} live</span>
+                            <span className="mx-1.5 text-slate-400">•</span>
+                            <span className="text-[#BA1A1A] font-semibold">{b.mortalityCount} dead</span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${statusBadge}`}>
+                              {statusText}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleRecordMortality(b.id)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#BEC9C6] bg-white hover:bg-[#FFDAD6]/40 text-[#191C1C] text-xs font-semibold cursor-pointer"
+                              >
+                                <Skull className="w-3.5 h-3.5 text-[#BA1A1A]" /> Log Death
+                              </button>
+                              {!b.approvedToSell ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveBatch(b.id)}
+                                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  <Check className="w-3.5 h-3.5" /> Approve
+                                </button>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#C9E6E0]/70 text-[#004E47] text-xs font-semibold">
+                                  <ShieldCheck className="w-3.5 h-3.5" /> Live
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -1496,22 +1662,99 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 7: ORDERS & PACKING STATION */}
+          {/* VIEW 7: ORDERS & OXYGEN PACKING STATION (Stitch Table + Checklist) */}
           {currentMenu === "orders" && (
             <div className="space-y-6">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-extrabold text-lg text-[#123E46]">
-                    Packing Station Checklist (Mobile-Ready)
-                  </h2>
+              <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                  <div>
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      Orders &amp; Oxygen Packing Queue
+                    </h2>
+                    <p className="text-xs text-[#3F4947]">
+                      Mark orders as Oxygen Packed before courier dispatch; actions sync directly with customer tracking.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => showToast("Printed: LIVE FISH, THIS SIDE UP + Packing Slip")}
-                    className="inline-flex items-center gap-1.5 bg-[#004E47] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                    className="inline-flex items-center gap-1.5 bg-[#004E47] text-white text-xs font-semibold px-4 py-2 rounded-full cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" /> Print LIVE FISH Label
                   </button>
                 </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                        <th className="py-3.5 px-4">Order ID</th>
+                        <th className="py-3.5 px-4">Customer &amp; City</th>
+                        <th className="py-3.5 px-4">Items</th>
+                        <th className="py-3.5 px-4">Total (₹)</th>
+                        <th className="py-3.5 px-4">Status</th>
+                        <th className="py-3.5 px-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E8F1EF]">
+                      {orders.map((o) => {
+                        const isWaitingPack = o.status === "Confirmed" || o.status === "In packing";
+                        const isPackedOrDone = o.status === "Packed" || o.status === "Shipped" || o.status === "Delivered";
+                        const statusPill = isWaitingPack
+                          ? "bg-[#FFDBCF] text-[#52220F]"
+                          : isPackedOrDone
+                          ? "bg-[#C9E6E0] text-[#123E46]"
+                          : "bg-[#FFDAD6] text-[#93000A]";
+                        const statusLabel = o.status === "Packed" ? "Oxygen Packed" : o.status;
+                        return (
+                          <tr key={o.id} className="hover:bg-[#F7FBFA]">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#123E46]">
+                              #{o.id}
+                            </td>
+                            <td className="py-3.5 px-4 text-xs sm:text-sm text-[#191C1C]">
+                              {o.address.fullName} • {o.address.city}
+                            </td>
+                            <td className="py-3.5 px-4 text-xs text-[#3F4947]">
+                              {o.items.map((it) => `${it.quantity}× ${it.name.en}`).join(", ")}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#123E46] tabular-nums">
+                              {formatPaise(o.totalPaise)}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${statusPill}`}>
+                                {statusLabel}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              {isWaitingPack ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    markOrderPacked(o.id);
+                                    addAudit(`Marked order #${o.id} as Oxygen Packed`);
+                                  }}
+                                  className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  Mark Packed
+                                </button>
+                              ) : (
+                                <span className="text-xs font-semibold text-[#17675F]">
+                                  {statusLabel}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
+                <h3 className="font-extrabold text-base text-[#123E46]">
+                  Packing Station Checklist (Mobile-Ready)
+                </h3>
 
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {Object.entries(packingChecklist).map(([label, checked]) => (
@@ -1553,39 +1796,102 @@ export default function AdminDashboardPage() {
                   />
                 </div>
               </div>
+            </div>
+          )}
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
-                <h3 className="font-extrabold text-base text-[#123E46]">Orders &amp; DOA Queue</h3>
-                <div className="space-y-2.5">
-                  {orders.map((o) => (
-                    <div
-                      key={o.id}
-                      className="p-4 rounded-xl bg-[#F7FBFA] border border-[#E8F1EF] flex flex-wrap items-center justify-between gap-3 text-sm"
-                    >
-                      <div>
-                        <p className="font-extrabold text-[#123E46]">
-                          {o.id} • {o.invoiceNumber}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {o.address.fullName} ({o.address.city}) • {o.paymentMethod}
-                        </p>
-                        {o.doaClaim && (
-                          <p className="text-xs text-rose-700 font-semibold mt-1 flex items-center gap-1">
-                            <AlertTriangle className="w-3.5 h-3.5" />
-                            DOA Claim {o.doaClaim.id}: {o.doaClaim.resolution} ({o.doaClaim.mediaName})
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <span className="inline-block text-xs font-bold bg-white border border-[#BEC9C6] px-2.5 py-1 rounded-full">
-                          {o.status}
-                        </span>
-                        <p className="font-bold text-[#123E46] mt-1">{formatPaise(o.totalPaise)}</p>
-                      </div>
-                    </div>
-                  ))}
+          {/* VIEW 7B: DOA CLAIMS & REFUNDS (Stitch 2-Column Cards) */}
+          {currentMenu === "doa" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                    Dead-on-Arrival (DOA) Claims &amp; Refunds ({doaOrders.length})
+                  </h2>
+                  <p className="text-xs text-[#3F4947]">
+                    Review 2-hour unboxing photo/video evidence and approve instant refunds or store credits.
+                  </p>
                 </div>
               </div>
+
+              {doaOrders.length === 0 ? (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-10 text-center text-sm text-[#3F4947]">
+                  No DOA claims currently queued.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {doaOrders.map((o) => {
+                    const claim = o.doaClaim!;
+                    const firstItem = o.items[0];
+                    const amountPaise = claim.claimAmountPaise ?? o.totalPaise;
+                    const isApproved = claim.status === "Approved";
+                    return (
+                      <article
+                        key={o.id}
+                        className="bg-white rounded-xl border border-[#BEC9C6] p-5 flex flex-col gap-4 justify-between"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={firstItem?.image ?? "/images/neon-tetra.svg"}
+                              alt={firstItem?.name.en ?? "DOA Item"}
+                              className="w-14 h-14 rounded-lg object-cover border border-[#BEC9C6] bg-[#F0F6F5] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <h3 className="font-title font-bold text-sm sm:text-base text-[#191C1C] truncate">
+                                {claim.id} • #{o.id}
+                              </h3>
+                              <p className="text-xs text-[#3F4947]">
+                                {o.address.fullName} ({o.address.city})
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-mono font-bold text-base sm:text-lg text-[#123E46] tabular-nums shrink-0">
+                            {formatPaise(amountPaise)}
+                          </span>
+                        </div>
+
+                        <div className="text-xs sm:text-sm text-[#3F4947] space-y-1.5">
+                          <p className="font-semibold text-[#191C1C]">
+                            {firstItem?.name.en} — <span className="font-normal text-[#3F4947]">{claim.notes}</span>
+                          </p>
+                          <p className="text-xs font-mono text-[#004E47]">
+                            Evidence: {claim.mediaName} • Requested: {claim.resolution}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E8F1EF]">
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                              isApproved
+                                ? "bg-[#C9E6E0] text-[#004E47]"
+                                : "bg-[#FFDBCF] text-[#52220F]"
+                            }`}
+                          >
+                            {isApproved ? "Refund Approved" : "Pending Review"}
+                          </span>
+
+                          {!isApproved ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                approveDoaClaim(o.id);
+                                addAudit(`Approved DOA refund for ${claim.id} (Order #${o.id})`);
+                              }}
+                              className="px-4 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Approve Refund
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#17675F]">
+                              <CheckCircle2 className="w-4 h-4" /> Settled
+                            </span>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -2183,6 +2489,122 @@ export default function AdminDashboardPage() {
                   className="px-5 py-2 rounded-full bg-[#123E46] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
                 >
                   Create Category
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* MODAL 4: LOG QUARANTINE BATCH MODAL */}
+      {batchModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
+              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Log Quarantine Batch</h2>
+              <button
+                type="button"
+                onClick={() => setBatchModalOpen(false)}
+                aria-label="Close batch modal"
+                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateBatch} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Species Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newBatchSpecies}
+                  onChange={(e) => setNewBatchSpecies(e.target.value)}
+                  placeholder="e.g. Anubias Nana Tissue Culture"
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                    Quarantine Bay
+                  </label>
+                  <input
+                    type="text"
+                    value={newBatchBay}
+                    onChange={(e) => setNewBatchBay(e.target.value)}
+                    placeholder="FW-Bay 03"
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                    Initial Count
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={newBatchQty}
+                    onChange={(e) => setNewBatchQty(Number(e.target.value) || 1)}
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">Supplier</label>
+                <select
+                  value={newBatchSupplier}
+                  onChange={(e) => setNewBatchSupplier(e.target.value)}
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                >
+                  {SUPPLIERS_LIST.map((sup) => (
+                    <option key={sup.id} value={sup.name}>
+                      {sup.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Species Thumbnail
+                </label>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={newBatchImage}
+                    alt="Batch preview"
+                    className="w-12 h-12 rounded-lg object-cover border border-[#BEC9C6]"
+                  />
+                  <select
+                    value={newBatchImage}
+                    onChange={(e) => setNewBatchImage(e.target.value)}
+                    className="flex-1 rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-xs"
+                  >
+                    {mediaLibrary.map((m) => (
+                      <option key={m.id} value={m.url}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBatchModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                >
+                  Save Batch (Day 1/14)
                 </button>
               </div>
             </form>

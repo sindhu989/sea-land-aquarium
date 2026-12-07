@@ -17,6 +17,8 @@ export const INITIAL_LIVESTOCK_BATCHES: LivestockBatch[] = [
     tankLocation: "Rack A • Vat 04",
     sizeGrades: "2.2 in, 2.8 in",
     approvedToSell: true,
+    image: "/images/betta-fish.jpg",
+    quarantineDay: 14,
   },
   {
     id: "b-2",
@@ -34,6 +36,8 @@ export const INITIAL_LIVESTOCK_BATCHES: LivestockBatch[] = [
     tankLocation: "Rack B • Tank 11",
     sizeGrades: "2.5 cm",
     approvedToSell: true,
+    image: "/images/neon-tetra.svg",
+    quarantineDay: 14,
   },
   {
     id: "b-3",
@@ -51,6 +55,8 @@ export const INITIAL_LIVESTOCK_BATCHES: LivestockBatch[] = [
     tankLocation: "Q-Room • Tank Q3",
     sizeGrades: "3 cm",
     approvedToSell: false,
+    image: "/images/cat-shrimp.svg",
+    quarantineDay: 9,
   },
   {
     id: "b-4",
@@ -68,6 +74,8 @@ export const INITIAL_LIVESTOCK_BATCHES: LivestockBatch[] = [
     tankLocation: "Marine Q • Vat M2",
     sizeGrades: "2.5 in",
     approvedToSell: false,
+    image: "/images/cat-marine.svg",
+    quarantineDay: 5,
   },
 ];
 

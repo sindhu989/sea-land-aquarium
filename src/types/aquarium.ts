@@ -231,6 +231,7 @@ export interface DoaClaim {
   status: "Under Review" | "Approved" | "Rejected";
   notes: string;
   mediaName: string;
+  claimAmountPaise?: number;
   supplierFaultTagged?: boolean;
 }
 
@@ -297,4 +298,6 @@ export interface LivestockBatch {
   tankLocation: string;
   sizeGrades: string;
   approvedToSell: boolean;
+  image?: string;
+  quarantineDay?: number;
 }

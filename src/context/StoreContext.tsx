@@ -86,6 +86,8 @@ interface StoreContextValue {
   }) => CustomerOrder | null;
   cancelOrder: (orderId: string) => boolean;
   submitDoaClaim: (orderId: string, claim: Omit<DoaClaim, "id" | "submittedAt" | "status">) => void;
+  approveDoaClaim: (orderId: string, supplierFault?: boolean) => void;
+  markOrderPacked: (orderId: string) => void;
   submitReturnRequest: (orderId: string, req: Omit<ReturnRequest, "id" | "submittedAt" | "status">) => void;
   reorderToCart: (orderId: string) => void;
 
@@ -261,6 +263,123 @@ const INITIAL_ORDERS: CustomerOrder[] = [
       { status: "Confirmed", at: "2026-12-07 11:21", by: "Razorpay Card" },
     ],
   },
+  {
+    id: "SLA-1043",
+    invoiceNumber: "SLA/2026-27/000143",
+    createdAt: "2026-12-07T15:10:00+05:30",
+    status: "In packing",
+    hasLiveAnimal: true,
+    paymentMethod: "UPI",
+    address: INITIAL_ADDRESSES[0],
+    items: [
+      {
+        productId: "prod-neon-tetra",
+        variantId: "var-neon-6",
+        name: { en: "Neon Tetra School (Pack of 6)", te: "నియాన్ టెట్రా గుంపు (6 చేపలు)" },
+        variantLabel: "Pack of 6",
+        sku: "SLA-FWNEON-002-6",
+        quantity: 2,
+        unitPricePaise: 39000,
+        isLiveAnimal: true,
+        isMedicine: false,
+        image: "/images/neon-tetra.svg",
+      },
+    ],
+    subtotalPaise: 78000,
+    discountPaise: 0,
+    gstPaise: 0,
+    packingChargePaise: 8500,
+    totalPaise: 86500,
+    statusHistory: [
+      { status: "Placed", at: "2026-12-07 15:10", by: "Customer" },
+      { status: "Confirmed", at: "2026-12-07 15:11", by: "Razorpay UPI" },
+      { status: "In packing", at: "2026-12-07 16:05", by: "Packer (Mahesh)" },
+    ],
+  },
+  {
+    id: "SLA-1039",
+    invoiceNumber: "SLA/2026-27/000139",
+    createdAt: "2026-12-05T09:40:00+05:30",
+    status: "DOA claimed",
+    hasLiveAnimal: true,
+    paymentMethod: "UPI",
+    address: INITIAL_ADDRESSES[0],
+    items: [
+      {
+        productId: "prod-neon-tetra",
+        variantId: "var-neon-6",
+        name: { en: "Neon Tetra School (2 DOA)", te: "నియాన్ టెట్రా గుంపు" },
+        variantLabel: "Pack of 6",
+        sku: "SLA-FWNEON-002-6",
+        quantity: 1,
+        unitPricePaise: 39000,
+        isLiveAnimal: true,
+        isMedicine: false,
+        image: "/images/neon-tetra.svg",
+      },
+    ],
+    subtotalPaise: 39000,
+    discountPaise: 0,
+    gstPaise: 0,
+    packingChargePaise: 8500,
+    totalPaise: 47500,
+    statusHistory: [
+      { status: "Placed", at: "2026-12-05 09:40", by: "Customer" },
+      { status: "Delivered", at: "2026-12-06 10:12", by: "Delivery Plan" },
+      { status: "DOA claimed", at: "2026-12-06 11:30", by: "Customer" },
+    ],
+    doaClaim: {
+      id: "DOA-104",
+      submittedAt: "2026-12-06 11:30",
+      resolution: "Refund",
+      status: "Under Review",
+      notes: "Delay in transit; unboxing video verified within 2 hours of delivery.",
+      mediaName: "unbox-SLA-1039.mp4",
+      claimAmountPaise: 14000,
+    },
+  },
+  {
+    id: "SLA-1040",
+    invoiceNumber: "SLA/2026-27/000140",
+    createdAt: "2026-12-05T14:20:00+05:30",
+    status: "DOA claimed",
+    hasLiveAnimal: true,
+    paymentMethod: "UPI",
+    address: INITIAL_ADDRESSES[1],
+    items: [
+      {
+        productId: "prod-red-cherry-shrimp",
+        variantId: "var-rcs-10",
+        name: { en: "Fire Red Cherry Shrimp (1 DOA)", te: "ఫైర్ రెడ్ చెర్రీ రొయ్యలు" },
+        variantLabel: "Colony of 10",
+        sku: "SLA-FWRCS-005-10",
+        quantity: 1,
+        unitPricePaise: 59900,
+        isLiveAnimal: true,
+        isMedicine: false,
+        image: "/images/cat-shrimp.svg",
+      },
+    ],
+    subtotalPaise: 59900,
+    discountPaise: 0,
+    gstPaise: 0,
+    packingChargePaise: 8500,
+    totalPaise: 68400,
+    statusHistory: [
+      { status: "Placed", at: "2026-12-05 14:20", by: "Customer" },
+      { status: "Delivered", at: "2026-12-06 16:40", by: "Delivery Plan" },
+      { status: "DOA claimed", at: "2026-12-06 17:15", by: "Customer" },
+    ],
+    doaClaim: {
+      id: "DOA-105",
+      submittedAt: "2026-12-06 17:15",
+      resolution: "Refund",
+      status: "Under Review",
+      notes: "Clear photo of sealed bag provided immediately on delivery.",
+      mediaName: "doa-SLA-1040.jpg",
+      claimAmountPaise: 10000,
+    },
+  },
 ];
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -324,6 +443,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(savedMedia);
           if (Array.isArray(parsed) && parsed.length > 0) setMediaLibrary(parsed);
         }
+        const savedOrders = window.localStorage.getItem("sla_orders_v1");
+        if (savedOrders) {
+          const parsed = JSON.parse(savedOrders);
+          if (Array.isArray(parsed) && parsed.length > 0) setOrders(parsed);
+        }
       } catch {
         // ignore localStorage read errors
       }
@@ -337,6 +461,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setCategories(JSON.parse(e.newValue));
         } else if (e.key === "sla_media_v1" && e.newValue) {
           setMediaLibrary(JSON.parse(e.newValue));
+        } else if (e.key === "sla_orders_v1" && e.newValue) {
+          setOrders(JSON.parse(e.newValue));
         }
       } catch {
         // ignore parse errors
@@ -748,6 +874,52 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     showToast(`DOA Claim submitted for ${orderId}`);
   };
 
+  const markOrderPacked = (orderId: string) => {
+    const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: "Packed",
+              statusHistory: [
+                ...o.statusHistory,
+                { status: "Packed", at: shortTime, by: "Oxygen Packing Station" },
+              ],
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+    showToast(`Order ${orderId} marked as Oxygen Packed`);
+  };
+
+  const approveDoaClaim = (orderId: string, supplierFault = false) => {
+    const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId && o.doaClaim
+          ? {
+              ...o,
+              doaClaim: {
+                ...o.doaClaim,
+                status: "Approved",
+                supplierFaultTagged: supplierFault || o.doaClaim.supplierFaultTagged,
+              },
+              statusHistory: [
+                ...o.statusHistory,
+                { status: "DOA claimed", at: shortTime, by: "Refund Approved by Admin" },
+              ],
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+    showToast(`Refund approved for ${orderId}`);
+  };
+
   const submitReturnRequest = (
     orderId: string,
     req: Omit<ReturnRequest, "id" | "submittedAt" | "status">
@@ -890,6 +1062,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         placeOrder,
         cancelOrder,
         submitDoaClaim,
+        approveDoaClaim,
+        markOrderPacked,
         submitReturnRequest,
         reorderToCart,
         products,
