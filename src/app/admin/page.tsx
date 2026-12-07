@@ -1,0 +1,2194 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  LayoutDashboard,
+  Package,
+  Fish,
+  Boxes,
+  ClipboardCheck,
+  IndianRupee,
+  FileEdit,
+  Settings,
+  ArrowLeft,
+  Bell,
+  Download,
+  Search,
+  CheckCircle2,
+  AlertTriangle,
+  ShieldCheck,
+  Skull,
+  Camera,
+  Printer,
+  Images,
+  FolderKanban,
+  PlusCircle,
+  UploadCloud,
+  Pencil,
+  Trash2,
+  ImagePlus,
+  X,
+  Plus,
+  Check,
+  ExternalLink,
+  Menu,
+} from "lucide-react";
+import {
+  INITIAL_AUDIT_LOG,
+  INITIAL_LIVESTOCK_BATCHES,
+  INITIAL_STOCK_MOVEMENTS,
+  SUPPLIERS_LIST,
+} from "@/data/adminMock";
+import { useStore } from "@/context/StoreContext";
+import { formatPaise } from "@/lib/format";
+import type {
+  CategoryGroup,
+  CategoryItem,
+  CategorySlug,
+  LivestockBatch,
+  Product,
+} from "@/types/aquarium";
+
+type AdminMenu =
+  | "products"
+  | "media"
+  | "categories"
+  | "dashboard"
+  | "livestock"
+  | "inventory"
+  | "orders"
+  | "finance"
+  | "content"
+  | "settings";
+
+type StaffRole = "Super Admin" | "Livestock Manager" | "Packer" | "Finance Manager";
+
+const ROLE_ALLOWED_MENUS: Record<StaffRole, AdminMenu[]> = {
+  "Super Admin": [
+    "products",
+    "media",
+    "categories",
+    "dashboard",
+    "livestock",
+    "inventory",
+    "orders",
+    "finance",
+    "content",
+    "settings",
+  ],
+  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "inventory"],
+  Packer: ["dashboard", "orders", "inventory"],
+  "Finance Manager": ["finance", "orders", "dashboard"],
+};
+
+function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {
+  const escape = (val: string | number) => `"${String(val).replace(/"/g, '""')}"`;
+  const csv = [headers.map(escape).join(","), ...rows.map((r) => r.map(escape).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function getAvailabilityMeta(totalStock: number) {
+  if (totalStock <= 0) {
+    return {
+      label: "Out of Stock",
+      pillClass: "bg-[#FFDAD6] text-[#93000A] border border-[#FFB4AB]",
+      dotClass: "bg-[#BA1A1A]",
+    };
+  }
+  if (totalStock <= 4) {
+    return {
+      label: "Low Stock",
+      pillClass: "bg-[#FFDBCF] text-[#52220F] border border-[#F3BFA8]",
+      dotClass: "bg-[#884C36]",
+    };
+  }
+  return {
+    label: "In Stock",
+    pillClass: "bg-[#C9E6E0] text-[#004E47] border border-[#A6D4CA]",
+    dotClass: "bg-[#17675F]",
+  };
+}
+
+interface ImageTargetState {
+  kind: "product" | "category" | "upload";
+  id: string;
+  title: string;
+  currentImage?: string;
+}
+
+interface ProductFormState {
+  editingId: string | null;
+  nameEn: string;
+  nameTe: string;
+  brand: string;
+  category: CategorySlug;
+  availability: "In Stock" | "Low Stock" | "Out of Stock";
+  stock: number;
+  priceRupees: number;
+  mrpRupees: number;
+  spec: string;
+  sku: string;
+  imageUrl: string;
+  isLiveAnimal: boolean;
+}
+
+const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
+  products: {
+    title: "Product & Image Manager",
+    subtitle: "Manage Sea Land Aquarium catalog items, pricing, availability, and product imagery.",
+  },
+  media: {
+    title: "Media Library",
+    subtitle: "Storefront photos and illustrations ready to assign to products or categories.",
+  },
+  categories: {
+    title: "Category Management",
+    subtitle: "Organize storefront departments and assign category cover photos.",
+  },
+  dashboard: {
+    title: "Staff Executive Dashboard",
+    subtitle: "Daily revenue, quarantine gate, packing queue, and low-stock monitoring.",
+  },
+  livestock: {
+    title: "Livestock Quarantine & Batches",
+    subtitle: "Quarantine clearance rule: batches remain gated until approved by Livestock Manager.",
+  },
+  inventory: {
+    title: "Inventory & Suppliers",
+    subtitle: "Stock movement ledger and approved breeder & hardware vendor directory.",
+  },
+  orders: {
+    title: "Orders & Packing Station",
+    subtitle: "Oxygen bagging checklist, packing photo log, and live DOA claims queue.",
+  },
+  finance: {
+    title: "Finance, GST & Profit Summary",
+    subtitle: "Integer paise accounting and HSN-wise GST export summary.",
+  },
+  content: {
+    title: "Bilingual Content Editor (EN / తెలుగు)",
+    subtitle: "Manage side-by-side English and Telugu storefront messaging.",
+  },
+  settings: {
+    title: "Settings & Audit Log",
+    subtitle: "Phase 1 / Phase 2 feature switches and immutable staff activity trail.",
+  },
+};
+
+export default function AdminDashboardPage() {
+  const {
+    products,
+    categories,
+    mediaLibrary,
+    upsertProduct,
+    deleteProduct,
+    updateProductImage,
+    updateCategoryImage,
+    addCategory,
+    addMediaItem,
+    orders,
+    showToast,
+  } = useStore();
+
+  const [role, setRole] = useState<StaffRole>("Super Admin");
+  const [activeMenu, setActiveMenu] = useState<AdminMenu>("products");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [liveAlertSound, setLiveAlertSound] = useState(true);
+
+  const [batches, setBatches] = useState<LivestockBatch[]>(INITIAL_LIVESTOCK_BATCHES);
+  const [movements, setMovements] = useState(INITIAL_STOCK_MOVEMENTS);
+  const [auditLog, setAuditLog] = useState(INITIAL_AUDIT_LOG);
+
+  // Modals state
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [productForm, setProductForm] = useState<ProductFormState>({
+    editingId: null,
+    nameEn: "",
+    nameTe: "",
+    brand: "Sea Land Farm",
+    category: "freshwater-fish",
+    availability: "In Stock",
+    stock: 15,
+    priceRupees: 450,
+    mrpRupees: 550,
+    spec: "",
+    sku: "",
+    imageUrl: "/images/hero-aquascape.jpg",
+    isLiveAnimal: false,
+  });
+
+  const [imageModalTarget, setImageModalTarget] = useState<ImageTargetState | null>(null);
+  const [pendingUploadName, setPendingUploadName] = useState("");
+  const [pendingUploadUrl, setPendingUploadUrl] = useState("");
+  const [pendingUploadCategoryHint, setPendingUploadCategoryHint] = useState("Storefront");
+
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [newCategoryNameEn, setNewCategoryNameEn] = useState("");
+  const [newCategoryNameTe, setNewCategoryNameTe] = useState("");
+  const [newCategoryGroup, setNewCategoryGroup] = useState<CategoryGroup>("equipment");
+  const [newCategoryDesc, setNewCategoryDesc] = useState("");
+  const [newCategoryImage, setNewCategoryImage] = useState("/images/cat-tanks.svg");
+
+  // Packing checklist state for orders
+  const [packingChecklist, setPackingChecklist] = useState<Record<string, boolean>>({
+    "Bag size verified": true,
+    "Pure oxygen sealed": true,
+    "Heat / cold pack added": true,
+    "Newspaper wrap + insulated box": false,
+    "Fish fasted 24 hours": true,
+    "Packing photo saved": false,
+  });
+  const [packingPhotoName, setPackingPhotoName] = useState("pack-SLA-1042.jpg");
+
+  // Feature switches (PDF Page 10: keep later-release P2 features hidden)
+  const [featureSwitches, setFeatureSwitches] = useState({
+    p2SmartSearch: false,
+    p2DealsOfDay: false,
+    p2CompatibilityChecker: false,
+    p2TankBuilder: false,
+    p2WalletLoyalty: false,
+    p2PurchaseOrders: false,
+  });
+
+  // Bilingual content preview state
+  const [bannerEn, setBannerEn] = useState("Bring Thriving Underwater Worlds Home");
+  const [bannerTe, setBannerTe] = useState("సజీవ జల ప్రపంచాన్ని మీ ఇంటికి తీసుకురండి");
+
+  const allowedMenus = ROLE_ALLOWED_MENUS[role];
+  const currentMenu: AdminMenu = allowedMenus.includes(activeMenu) ? activeMenu : allowedMenus[0];
+
+  const addAudit = (action: string) => {
+    const now = new Date().toISOString().slice(0, 16).replace("T", " ");
+    setAuditLog((prev) => [
+      { id: `al-${Date.now()}`, at: now, actor: role, action },
+      ...prev,
+    ]);
+  };
+
+  // KPI metrics
+  const inStockCount = useMemo(
+    () => products.filter((p) => p.variants.reduce((s, v) => s + v.stock, 0) > 4).length,
+    [products]
+  );
+  const lowOrOutCount = useMemo(
+    () => products.filter((p) => p.variants.reduce((s, v) => s + v.stock, 0) <= 4).length,
+    [products]
+  );
+  const lowStockVariants = useMemo(() => {
+    return products.flatMap((p) =>
+      p.variants.filter((v) => v.stock <= 4).map((v) => ({ product: p, variant: v }))
+    );
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return products.filter((p) => {
+      if (categoryFilter !== "all" && p.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.en.toLowerCase().includes(q) ||
+        p.name.te.toLowerCase().includes(q) ||
+        p.shortDesc.en.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q) ||
+        p.variants.some((v) => v.sku.toLowerCase().includes(q))
+      );
+    });
+  }, [products, searchTerm, categoryFilter]);
+
+  const openAddProductModal = () => {
+    const defaultCat = categories[0]?.slug ?? "freshwater-fish";
+    setProductForm({
+      editingId: null,
+      nameEn: "",
+      nameTe: "",
+      brand: "Sea Land Farm",
+      category: defaultCat,
+      availability: "In Stock",
+      stock: 15,
+      priceRupees: 450,
+      mrpRupees: 550,
+      spec: "",
+      sku: `SLA-${Math.floor(1000 + Math.random() * 9000)}`,
+      imageUrl: mediaLibrary[0]?.url ?? "/images/hero-aquascape.jpg",
+      isLiveAnimal: defaultCat === "freshwater-fish" || defaultCat === "marine-fish" || defaultCat === "shrimp-snails" || defaultCat === "corals-invertebrates",
+    });
+    setProductModalOpen(true);
+  };
+
+  const openEditProductModal = (p: Product) => {
+    const totalStock = p.variants.reduce((s, v) => s + v.stock, 0);
+    const availability: "In Stock" | "Low Stock" | "Out of Stock" =
+      totalStock <= 0 ? "Out of Stock" : totalStock <= 4 ? "Low Stock" : "In Stock";
+    setProductForm({
+      editingId: p.id,
+      nameEn: p.name.en,
+      nameTe: p.name.te,
+      brand: p.brand,
+      category: p.category,
+      availability,
+      stock: totalStock,
+      priceRupees: Math.round(p.variants[0].pricePaise / 100),
+      mrpRupees: Math.round(p.variants[0].mrpPaise / 100),
+      spec: p.shortDesc.en,
+      sku: p.variants[0].sku,
+      imageUrl: p.images[0] ?? "/images/hero-aquascape.jpg",
+      isLiveAnimal: p.flags.isLiveAnimal,
+    });
+    setProductModalOpen(true);
+  };
+
+  const handleSaveProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!productForm.nameEn.trim()) {
+      showToast("Please enter a product name");
+      return;
+    }
+
+    const existing = productForm.editingId
+      ? products.find((p) => p.id === productForm.editingId)
+      : undefined;
+
+    const resolvedStock =
+      productForm.availability === "Out of Stock"
+        ? 0
+        : productForm.availability === "Low Stock"
+        ? Math.min(Math.max(productForm.stock, 1), 4)
+        : Math.max(productForm.stock, 5);
+
+    const pricePaise = Math.max(100, Math.round(productForm.priceRupees * 100));
+    const mrpPaise = Math.max(pricePaise, Math.round(productForm.mrpRupees * 100));
+    const liveCategories = ["freshwater-fish", "marine-fish", "corals-invertebrates", "shrimp-snails"];
+    const isLive = productForm.isLiveAnimal || liveCategories.includes(productForm.category);
+
+    const productPayload: Product = existing
+      ? {
+          ...existing,
+          name: {
+            en: productForm.nameEn.trim(),
+            te: productForm.nameTe.trim() || productForm.nameEn.trim(),
+          },
+          shortDesc: {
+            en: productForm.spec.trim() || existing.shortDesc.en,
+            te: existing.shortDesc.te,
+          },
+          brand: productForm.brand.trim() || existing.brand,
+          category: productForm.category,
+          flags: { ...existing.flags, isLiveAnimal: isLive },
+          images: [productForm.imageUrl, ...existing.images.filter((img) => img !== productForm.imageUrl)],
+          variants: existing.variants.map((v, idx) =>
+            idx === 0
+              ? {
+                  ...v,
+                  sku: productForm.sku.trim() || v.sku,
+                  pricePaise,
+                  mrpPaise,
+                  stock: resolvedStock,
+                }
+              : v
+          ),
+        }
+      : {
+          id: `prod-${Date.now()}`,
+          slug: `${slugify(productForm.nameEn)}-${Date.now().toString().slice(-4)}`,
+          name: {
+            en: productForm.nameEn.trim(),
+            te: productForm.nameTe.trim() || productForm.nameEn.trim(),
+          },
+          shortDesc: {
+            en: productForm.spec.trim() || "Premium Sea Land Aquarium selection",
+            te: productForm.spec.trim() || "సీ ల్యాండ్ అక్వేరియం ప్రత్యేక ఎంపిక",
+          },
+          longDesc: {
+            en: `${productForm.nameEn.trim()} — curated by Sea Land Aquarium Hyderabad for thriving freshwater and reef setups.`,
+            te: `${productForm.nameEn.trim()} — సీ ల్యాండ్ అక్వేరియం హైదరాబాద్ ద్వారా నాణ్యత పరీక్షించబడినది.`,
+          },
+          category: productForm.category,
+          brand: productForm.brand.trim() || "Sea Land Store",
+          taxClassHsn: isLive ? "030111" : "842121",
+          gstRatePercent: isLive ? 0 : 18,
+          status: "Active",
+          flags: {
+            isLiveAnimal: isLive,
+            isPerishable: isLive,
+            hasWarranty: !isLive,
+            isFreshArrival: true,
+          },
+          images: [productForm.imageUrl],
+          variants: [
+            {
+              id: `var-${Date.now()}`,
+              label: "Standard Unit",
+              sku: productForm.sku.trim() || `SLA-${Date.now().toString().slice(-4)}`,
+              mrpPaise,
+              pricePaise,
+              stock: resolvedStock,
+            },
+          ],
+          tags: [productForm.category, productForm.brand.toLowerCase()],
+          rating: 4.9,
+          reviewCount: 1,
+          reviews: [],
+        };
+
+    upsertProduct(productPayload);
+    addAudit(
+      existing
+        ? `Updated product "${productPayload.name.en}" (₹${productForm.priceRupees}, stock ${resolvedStock})`
+        : `Created new product "${productPayload.name.en}" in ${productForm.category}`
+    );
+    showToast(existing ? `Saved changes to ${productPayload.name.en}` : `Added ${productPayload.name.en} to catalog`);
+    setProductModalOpen(false);
+  };
+
+  const handleDeleteProduct = (p: Product) => {
+    deleteProduct(p.id);
+    addAudit(`Removed product "${p.name.en}" (${p.variants[0]?.sku ?? p.id}) from catalog`);
+    showToast(`Deleted "${p.name.en}"`);
+  };
+
+  const openImageModal = (target: ImageTargetState) => {
+    setImageModalTarget(target);
+    setPendingUploadName("");
+    setPendingUploadUrl(target.currentImage ?? "");
+    setPendingUploadCategoryHint(target.kind === "category" ? "Category Cover" : "Product Photo");
+  };
+
+  const handleFileUploadRead = (
+    file: File | undefined,
+    onLoaded: (dataUrl: string, fileName: string) => void
+  ) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onLoaded(reader.result, file.name.replace(/\.[^.]+$/, ""));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleApplyImageChoice = (imageUrl: string, labelName?: string) => {
+    if (!imageModalTarget) return;
+
+    // If user uploaded a new image that isn't in mediaLibrary yet, register it
+    if (
+      imageUrl.startsWith("data:") ||
+      !mediaLibrary.some((m) => m.url === imageUrl)
+    ) {
+      addMediaItem({
+        name: labelName || pendingUploadName || `${imageModalTarget.title} Photo`,
+        url: imageUrl,
+        categoryHint: pendingUploadCategoryHint,
+      });
+    }
+
+    if (imageModalTarget.kind === "product") {
+      updateProductImage(imageModalTarget.id, imageUrl);
+      addAudit(`Assigned new photo to product "${imageModalTarget.title}"`);
+      showToast(`Updated image for ${imageModalTarget.title}`);
+    } else if (imageModalTarget.kind === "category") {
+      updateCategoryImage(imageModalTarget.id as CategorySlug, imageUrl);
+      addAudit(`Updated cover image for category "${imageModalTarget.title}"`);
+      showToast(`Updated cover image for ${imageModalTarget.title}`);
+    } else {
+      addAudit(`Uploaded photo "${labelName || pendingUploadName || "Store Photo"}" to Media Library`);
+      showToast("Photo added to Media Library");
+    }
+
+    setImageModalTarget(null);
+  };
+
+  const handleCreateCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryNameEn.trim()) {
+      showToast("Please enter a category name");
+      return;
+    }
+    const slug = slugify(newCategoryNameEn) || `cat-${Date.now()}`;
+    const cat: CategoryItem = {
+      slug,
+      group: newCategoryGroup,
+      name: {
+        en: newCategoryNameEn.trim(),
+        te: newCategoryNameTe.trim() || newCategoryNameEn.trim(),
+      },
+      description: {
+        en: newCategoryDesc.trim() || `Curated ${newCategoryNameEn.trim()} supplies and accessories.`,
+        te: newCategoryDesc.trim() || `${newCategoryNameEn.trim()} విభాగం`,
+      },
+      image: newCategoryImage,
+      accentColor: "#17675F",
+    };
+    addCategory(cat);
+    addAudit(`Created new storefront category "${cat.name.en}"`);
+    showToast(`Category "${cat.name.en}" created`);
+    setNewCategoryNameEn("");
+    setNewCategoryNameTe("");
+    setNewCategoryDesc("");
+    setCategoryModalOpen(false);
+  };
+
+  const handleRecordMortality = (batchId: string) => {
+    setBatches((prev) =>
+      prev.map((b) =>
+        b.id === batchId
+          ? {
+              ...b,
+              mortalityCount: b.mortalityCount + 1,
+            }
+          : b
+      )
+    );
+    const target = batches.find((b) => b.id === batchId);
+    if (target) {
+      addAudit(`Recorded +1 daily mortality for ${target.batchCode} (${target.speciesName}); stock reduced automatically`);
+      setMovements((prev) => [
+        {
+          id: `sm-${Date.now()}`,
+          date: new Date().toISOString().slice(0, 16).replace("T", " "),
+          sku: target.batchCode,
+          type: "Damage/Death",
+          qty: -1,
+          by: role,
+          note: "Daily vat check mortality",
+        },
+        ...prev,
+      ]);
+      showToast(`Mortality logged for ${target.batchCode}`);
+    }
+  };
+
+  const handleApproveBatch = (batchId: string) => {
+    setBatches((prev) =>
+      prev.map((b) =>
+        b.id === batchId
+          ? { ...b, healthStatus: "Healthy", approvedToSell: true }
+          : b
+      )
+    );
+    const target = batches.find((b) => b.id === batchId);
+    if (target) {
+      addAudit(`Approved batch ${target.batchCode} (${target.speciesName}) for storefront sale`);
+      showToast(`${target.batchCode} is now Approved to Sell!`);
+    }
+  };
+
+  const totalDeathsToday = batches.reduce((s, b) => s + (b.mortalityCount > 0 ? 1 : 0), 0);
+  const openDoaClaims = orders.filter((o) => o.status === "DOA claimed").length;
+  const ordersWaitingPacking = orders.filter(
+    (o) => o.status === "Confirmed" || o.status === "In packing"
+  ).length;
+  const todayRevenuePaise = orders.reduce((s, o) => s + o.totalPaise, 0);
+
+  const catalogMenuDefs: {
+    id: AdminMenu;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }[] = [
+    { id: "products", label: "Products & Images", icon: Package, badge: products.length },
+    { id: "media", label: "Media Library", icon: Images, badge: mediaLibrary.length },
+    { id: "categories", label: "Categories", icon: FolderKanban, badge: categories.length },
+  ];
+
+  const opsMenuDefs: {
+    id: AdminMenu;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "livestock", label: "Livestock", icon: Fish },
+    { id: "inventory", label: "Inventory", icon: Boxes },
+    { id: "orders", label: "Orders & Packing", icon: ClipboardCheck },
+    { id: "finance", label: "Finance & GST", icon: IndianRupee },
+    { id: "content", label: "Content (EN/TE)", icon: FileEdit },
+    { id: "settings", label: "Settings & Audit", icon: Settings },
+  ];
+
+  const currentViewMeta = VIEW_TITLES[currentMenu];
+
+  const renderSidebarNav = () => (
+    <div className="flex flex-col h-full">
+      <div className="p-5 flex items-center gap-3 border-b border-white/10">
+        <div className="w-10 h-10 rounded-xl bg-[#17675F] flex items-center justify-center text-[#B5DED7] shrink-0">
+          <Fish className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <p className="font-headline font-bold text-white text-sm leading-tight truncate">
+            Sea Land Admin
+          </p>
+          <p className="text-[11px] text-[#B5DED7]/80 font-medium truncate">
+            Products &amp; Media
+          </p>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {catalogMenuDefs.some((m) => allowedMenus.includes(m.id)) && (
+          <div className="space-y-1">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#B5DED7]/60 mb-2">
+              Catalog &amp; Media
+            </p>
+            {catalogMenuDefs
+              .filter((m) => allowedMenus.includes(m.id))
+              .map((m) => {
+                const Icon = m.icon;
+                const active = currentMenu === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveMenu(m.id);
+                      setMobileNavOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
+                      active
+                        ? "bg-[#17675F] text-white font-semibold shadow-sm"
+                        : "text-white/75 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className="w-4 h-4 shrink-0 text-[#B5DED7]" />
+                      <span className="truncate">{m.label}</span>
+                    </span>
+                    {typeof m.badge === "number" && (
+                      <span className="text-[10px] font-mono bg-white/15 text-[#B5DED7] px-2 py-0.5 rounded-full">
+                        {m.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+            {allowedMenus.includes("products") && (
+              <button
+                type="button"
+                onClick={() => {
+                  openAddProductModal();
+                  setMobileNavOpen(false);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#B5DED7] hover:bg-white/10 transition cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4 shrink-0" />
+                <span>Add New Item</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#B5DED7]/60 mb-2">
+            Store Operations
+          </p>
+          {opsMenuDefs
+            .filter((m) => allowedMenus.includes(m.id))
+            .map((m) => {
+              const Icon = m.icon;
+              const active = currentMenu === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveMenu(m.id);
+                    setSearchTerm("");
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
+                    active
+                      ? "bg-[#17675F] text-white font-semibold shadow-sm"
+                      : "text-white/75 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0 text-[#B5DED7]" />
+                  <span className="truncate">{m.label}</span>
+                </button>
+              );
+            })}
+        </div>
+      </div>
+
+      <div className="p-4 border-t border-white/10 space-y-2.5">
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase tracking-wider text-[#B5DED7]/70 font-bold block">
+            Staff Role Preview
+          </label>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value as StaffRole)}
+            className="w-full bg-[#17675F] border border-white/20 text-white text-xs font-semibold px-2.5 py-2 rounded-lg focus:outline-none"
+            aria-label="Preview staff role permissions"
+          >
+            <option value="Super Admin">Super Admin</option>
+            <option value="Livestock Manager">Livestock Manager</option>
+            <option value="Packer">Packer</option>
+            <option value="Finance Manager">Finance Manager</option>
+          </select>
+        </div>
+
+        <div className="pt-1 border-t border-white/10 flex items-center justify-between text-[11px]">
+          <span className="text-[#B5DED7]/80">Logged in as Admin</span>
+          <span className="font-mono text-white">admin@sealand.in</span>
+        </div>
+
+        <Link
+          href="/"
+          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition"
+        >
+          <ExternalLink className="w-3.5 h-3.5 text-[#B5DED7]" />
+          <span>View Live Store</span>
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F7FBFA] flex flex-col lg:flex-row">
+      {/* Desktop Deep Ocean Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-[#123E46] text-white shrink-0 sticky top-0 h-screen">
+        {renderSidebarNav()}
+      </aside>
+
+      {/* Mobile Drawer Sidebar */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#123E46] text-white h-full shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close admin menu"
+              className="absolute top-4 right-3 w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            {renderSidebarNav()}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Stitch Top Bar */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#BEC9C6] px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open admin menu"
+              className="lg:hidden w-9 h-9 rounded-lg border border-[#BEC9C6] bg-[#F7FBFA] flex items-center justify-center text-[#123E46] cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <Link
+              href="/"
+              className="lg:hidden inline-flex items-center gap-1 text-xs font-semibold text-[#004E47] hover:underline shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Store
+            </Link>
+            <div className="min-w-0">
+              <h1 className="font-headline font-bold text-base sm:text-xl text-[#191C1C] truncate">
+                {currentViewMeta.title}
+              </h1>
+              <p className="text-[11px] text-[#3F4947] hidden md:block truncate">
+                {currentViewMeta.subtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setLiveAlertSound((v) => !v);
+                showToast(!liveAlertSound ? "New order sound alert ON" : "Sound alert muted");
+              }}
+              className={`hidden xl:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full border cursor-pointer transition ${
+                liveAlertSound
+                  ? "bg-[#C9E6E0]/60 border-[#BEC9C6] text-[#123E46]"
+                  : "bg-[#F0F6F5] border-[#BEC9C6] text-[#3F4947]"
+              }`}
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>{liveAlertSound ? "Alert ON" : "Muted"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                openImageModal({
+                  kind: "upload",
+                  id: "media-library",
+                  title: "Media Library",
+                })
+              }
+              className="inline-flex items-center gap-1.5 border border-[#BEC9C6] bg-white hover:bg-[#F0F6F5] text-[#191C1C] font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-4 py-2 rounded-full transition cursor-pointer"
+            >
+              <UploadCloud className="w-4 h-4 text-[#004E47]" />
+              <span className="hidden sm:inline">Upload Image</span>
+            </button>
+
+            {allowedMenus.includes("products") && (
+              <button
+                type="button"
+                onClick={openAddProductModal}
+                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add New Product</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {/* Quick KPI Summary Strip for Catalog/Media/Categories views */}
+          {(currentMenu === "products" || currentMenu === "media" || currentMenu === "categories") && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">Total Products</p>
+                  <p className="text-2xl font-bold text-[#191C1C] font-mono tabular-nums mt-0.5">
+                    {products.length}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                  <Package className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">In Stock</p>
+                  <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                    {inStockCount}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">Low / Out of Stock</p>
+                  <p className="text-2xl font-bold text-[#884C36] font-mono tabular-nums mt-0.5">
+                    {lowOrOutCount}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#3F4947]">Media Library Photos</p>
+                  <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                    {mediaLibrary.length}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                  <Images className="w-5 h-5" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 1: PRODUCTS & IMAGE ASSIGNMENT TABLE (Stitch Design) */}
+          {currentMenu === "products" && (
+            <div className="space-y-4">
+              {/* Filter & Search Bar */}
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-[#3F4947] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search by product name, SKU, or spec..."
+                    className="w-full rounded-full border border-[#BEC9C6] bg-[#F0F6F5] pl-10 pr-4 py-2 text-sm text-[#191C1C] focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="rounded-full border border-[#BEC9C6] bg-[#F0F6F5] px-4 py-2 text-sm text-[#191C1C] focus:border-[#004E47] focus:outline-none"
+                    aria-label="Filter products by category"
+                  >
+                    <option value="all">All Categories ({products.length})</option>
+                    {categories.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.name.en}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        "sea-land-products.csv",
+                        ["ID", "Name (EN)", "Name (TE)", "Category", "HSN", "Price (INR)", "Stock", "Image"],
+                        filteredProducts.map((p) => [
+                          p.id,
+                          p.name.en,
+                          p.name.te,
+                          p.category,
+                          p.taxClassHsn,
+                          p.variants[0].pricePaise / 100,
+                          p.variants.reduce((s, v) => s + v.stock, 0),
+                          p.images[0] ?? "",
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 bg-[#123E46] hover:bg-[#17675F] text-white text-xs font-semibold px-4 py-2.5 rounded-full cursor-pointer transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Products & Image Assignment Table */}
+              <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden shadow-xs">
+                <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                  <h2 className="font-title font-bold text-sm text-[#191C1C]">
+                    Products &amp; Image Assignment ({filteredProducts.length})
+                  </h2>
+                  <span className="text-xs text-[#3F4947]">
+                    Click <strong className="text-[#004E47]">Change Image</strong> to swap photos live across the storefront
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-[#F0F6F5] border-b border-[#BEC9C6] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                      <tr>
+                        <th className="py-3.5 px-4">Product &amp; Spec</th>
+                        <th className="py-3.5 px-4">Category</th>
+                        <th className="py-3.5 px-4">Price (₹)</th>
+                        <th className="py-3.5 px-4">Availability</th>
+                        <th className="py-3.5 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E8F1EF]">
+                      {filteredProducts.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-12 text-center text-sm text-[#3F4947]">
+                            No products match your search or filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredProducts.map((p) => {
+                          const cat = categories.find((c) => c.slug === p.category);
+                          const totalStock = p.variants.reduce((s, v) => s + v.stock, 0);
+                          const avail = getAvailabilityMeta(totalStock);
+                          return (
+                            <tr key={p.id} className="hover:bg-[#F7FBFA] transition">
+                              <td className="py-3.5 px-4">
+                                <div className="flex items-center gap-3.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openImageModal({
+                                        kind: "product",
+                                        id: p.id,
+                                        title: p.name.en,
+                                        currentImage: p.images[0],
+                                      })
+                                    }
+                                    className="relative group w-14 h-14 rounded-xl overflow-hidden border border-[#BEC9C6] bg-[#F0F6F5] shrink-0 cursor-pointer"
+                                    title="Click to change product image"
+                                  >
+                                    <img
+                                      src={p.images[0]}
+                                      alt={p.name.en}
+                                      className="w-full h-full object-cover"
+                                    />
+                                    <span className="absolute inset-0 bg-[#123E46]/65 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white">
+                                      <Camera className="w-4 h-4" />
+                                    </span>
+                                  </button>
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-[#191C1C] leading-snug">
+                                      {p.name.en}
+                                    </p>
+                                    <p className="text-xs text-[#3F4947] line-clamp-1 mt-0.5">
+                                      {p.shortDesc.en} •{" "}
+                                      <span className="font-mono text-[#004E47]">
+                                        {p.variants[0]?.sku}
+                                      </span>
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4">
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F0F6F5] border border-[#DFECEA] text-xs font-medium text-[#123E46]">
+                                  {cat?.name.en ?? p.category}
+                                </span>
+                              </td>
+
+                              <td className="py-3.5 px-4 font-mono font-bold text-[#191C1C] tabular-nums">
+                                {formatPaise(p.variants[0].pricePaise)}
+                              </td>
+
+                              <td className="py-3.5 px-4">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${avail.pillClass}`}
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full ${avail.dotClass}`} />
+                                  <span>
+                                    {avail.label} ({totalStock})
+                                  </span>
+                                </span>
+                              </td>
+
+                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openImageModal({
+                                        kind: "product",
+                                        id: p.id,
+                                        title: p.name.en,
+                                        currentImage: p.images[0],
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#C9E6E0]/70 hover:bg-[#C9E6E0] text-[#004E47] text-xs font-semibold transition cursor-pointer"
+                                  >
+                                    <ImagePlus className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Change Image</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditProductModal(p)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#BEC9C6] bg-white hover:bg-[#F0F6F5] text-[#191C1C] text-xs font-semibold transition cursor-pointer"
+                                    title="Edit product"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span className="hidden md:inline">Edit</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteProduct(p)}
+                                    className="inline-flex items-center justify-center p-1.5 rounded-lg border border-transparent hover:border-[#FFB4AB] hover:bg-[#FFDAD6] text-[#BA1A1A] transition cursor-pointer"
+                                    title="Delete product"
+                                    aria-label={`Delete ${p.name.en}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 2: MEDIA LIBRARY (Stitch Design) */}
+          {currentMenu === "media" && (
+            <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                    Store Media Library ({mediaLibrary.length} photos)
+                  </h2>
+                  <p className="text-xs text-[#3F4947] mt-0.5">
+                    Verified local images and custom uploaded photos available across all products and categories.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openImageModal({
+                      kind: "upload",
+                      id: "media-library",
+                      title: "Media Library",
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer"
+                >
+                  <UploadCloud className="w-4 h-4" /> Upload New Photo
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                {mediaLibrary.map((m) => (
+                  <div
+                    key={m.id}
+                    className="group rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] overflow-hidden flex flex-col hover:border-[#004E47] transition"
+                  >
+                    <div className="aspect-square bg-[#E8F1EF] overflow-hidden relative">
+                      <img
+                        src={m.url}
+                        alt={m.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                    </div>
+                    <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                      <div>
+                        <p className="font-semibold text-xs text-[#191C1C] line-clamp-1">{m.name}</p>
+                        <p className="text-[11px] text-[#3F4947]">{m.categoryHint}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== "undefined" && navigator.clipboard && !m.url.startsWith("data:")) {
+                            navigator.clipboard.writeText(m.url).catch(() => {});
+                          }
+                          showToast(`Selected "${m.name}"`);
+                        }}
+                        className="mt-2 w-full py-1.5 rounded-lg bg-white border border-[#BEC9C6] hover:bg-[#C9E6E0]/50 text-[11px] font-semibold text-[#004E47] cursor-pointer"
+                      >
+                        Copy Asset Path
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 3: CATEGORY MANAGEMENT (Stitch Design) */}
+          {currentMenu === "categories" && (
+            <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                    Storefront Categories ({categories.length})
+                  </h2>
+                  <p className="text-xs text-[#3F4947] mt-0.5">
+                    Update category cover imagery or add new aquarium departments. Changes appear immediately on `/` and `/shop`.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 bg-[#123E46] hover:bg-[#17675F] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Add Category
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {categories.map((c) => {
+                  const count = products.filter((p) => p.category === c.slug).length;
+                  return (
+                    <div
+                      key={c.slug}
+                      className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] p-4 flex items-center gap-4 hover:border-[#004E47] transition"
+                    >
+                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#BEC9C6] bg-white shrink-0">
+                        <img
+                          src={c.image}
+                          alt={c.name.en}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-sm text-[#191C1C] truncate">{c.name.en}</p>
+                        <p className="text-xs text-[#3F4947] truncate">{c.name.te}</p>
+                        <div className="flex items-center justify-between gap-2 mt-2">
+                          <span className="text-[11px] font-mono font-semibold text-[#004E47] bg-[#C9E6E0]/70 px-2 py-0.5 rounded-full">
+                            {count} items
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openImageModal({
+                                kind: "category",
+                                id: c.slug,
+                                title: c.name.en,
+                                currentImage: c.image,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#004E47] hover:underline cursor-pointer"
+                          >
+                            <Camera className="w-3.5 h-3.5" /> Change Image
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 4: DASHBOARD */}
+          {currentMenu === "dashboard" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                {[
+                  { label: "Today's Revenue", val: formatPaise(todayRevenuePaise), sub: `${orders.length} orders`, tone: "text-[#123E46]" },
+                  { label: "Waiting for Packing", val: String(ordersWaitingPacking), sub: "Pick lists ready", tone: "text-[#004E47]" },
+                  { label: "Low-Stock Variants", val: String(lowStockVariants.length), sub: "≤ 4 units left", tone: "text-[#884C36]" },
+                  { label: "Open DOA / Deaths", val: `${openDoaClaims} DOA • ${totalDeathsToday} vat`, sub: "Priority check", tone: "text-rose-700" },
+                ].map((c) => (
+                  <div key={c.label} className="bg-white rounded-xl border border-[#BEC9C6] p-4">
+                    <p className="text-xs text-[#3F4947] font-semibold">{c.label}</p>
+                    <p className={`text-xl font-extrabold mt-1 font-mono ${c.tone}`}>{c.val}</p>
+                    <p className="text-[11px] text-slate-500 mt-1">{c.sub}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
+                  <h3 className="font-bold text-sm text-[#123E46]">Sales by Day (₹)</h3>
+                  <div className="space-y-2">
+                    {[
+                      { day: "Mon", pct: 48, amt: "₹14,200" },
+                      { day: "Tue", pct: 62, amt: "₹18,450" },
+                      { day: "Wed", pct: 74, amt: "₹22,100" },
+                      { day: "Thu", pct: 91, amt: "₹28,900" },
+                    ].map((d) => (
+                      <div key={d.day} className="space-y-1 text-xs">
+                        <div className="flex justify-between font-semibold">
+                          <span>{d.day}</span>
+                          <span>{d.amt}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-[#F0F6F5] overflow-hidden">
+                          <div className="h-full bg-[#17675F] rounded-full" style={{ width: `${d.pct}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
+                  <h3 className="font-bold text-sm text-[#123E46]">Top Categories</h3>
+                  <div className="space-y-2.5 text-xs">
+                    {[
+                      { label: "Freshwater Fish", pct: 84 },
+                      { label: "Filters & Pumps", pct: 68 },
+                      { label: "Aquariums & Tanks", pct: 55 },
+                      { label: "Aquatic Plants", pct: 49 },
+                    ].map((cat) => (
+                      <div key={cat.label} className="space-y-1">
+                        <div className="flex justify-between font-semibold">
+                          <span>{cat.label}</span>
+                          <span>{cat.pct}% share</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-[#F0F6F5] overflow-hidden">
+                          <div className="h-full bg-[#004E47] rounded-full" style={{ width: `${cat.pct}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
+                  <h3 className="font-bold text-sm text-[#123E46]">Top Species</h3>
+                  <div className="space-y-2.5 text-xs">
+                    {[
+                      { name: "Neon Tetra", units: "184 sold" },
+                      { name: "Halfmoon Betta", units: "67 sold" },
+                      { name: "Red Cherry Shrimp", units: "145 sold" },
+                      { name: "Ocellaris Clownfish", units: "29 sold" },
+                    ].map((sp) => (
+                      <div key={sp.name} className="flex items-center justify-between p-2 rounded-xl bg-[#F7FBFA]">
+                        <span className="font-bold text-[#123E46]">{sp.name}</span>
+                        <span className="text-[#004E47] font-semibold">{sp.units}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 5: LIVESTOCK QUARANTINE & BATCHES */}
+          {currentMenu === "livestock" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-extrabold text-lg text-[#123E46]">
+                    Livestock Quarantine Tracker &amp; Ready-to-Sell Approval
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Rule: No batch can be sold on the website until quarantine completes and the Livestock Manager approves.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportCsv(
+                      "livestock-batches.csv",
+                      ["Batch", "Species", "Vat Location", "Received", "Deaths", "Health Status", "Approved"],
+                      batches.map((b) => [
+                        b.batchCode,
+                        b.speciesName,
+                        b.tankLocation,
+                        b.quantityReceived,
+                        b.mortalityCount,
+                        b.healthStatus,
+                        b.approvedToSell ? "Yes" : "No",
+                      ])
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                {batches.map((b) => (
+                  <div key={b.id} className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-mono font-bold text-[#004E47]">{b.batchCode}</span>
+                        <h3 className="font-extrabold text-base text-[#123E46]">{b.speciesName}</h3>
+                        <p className="text-xs italic text-slate-500">{b.scientificName} • {b.supplier}</p>
+                      </div>
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                          b.healthStatus === "Healthy"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : b.healthStatus === "Treatment"
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {b.healthStatus}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-[#F7FBFA] p-3 rounded-xl">
+                      <div><strong>Location:</strong> {b.tankLocation}</div>
+                      <div><strong>Live Count:</strong> {b.quantityReceived - b.mortalityCount} / {b.quantityReceived}</div>
+                      <div><strong>Quarantine:</strong> {b.quarantineStart} → {b.quarantineEnd}</div>
+                      <div><strong>Mortality:</strong> {b.mortalityCount} deaths</div>
+                    </div>
+
+                    <p className="text-xs text-slate-600">
+                      <strong>Arrival Note:</strong> {b.arrivalCondition}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleRecordMortality(b.id)}
+                        className="inline-flex items-center gap-1 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-2 rounded-xl cursor-pointer"
+                      >
+                        <Skull className="w-3.5 h-3.5" /> +1 Daily Death
+                      </button>
+
+                      {!b.approvedToSell ? (
+                        <button
+                          type="button"
+                          onClick={() => handleApproveBatch(b.id)}
+                          className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl cursor-pointer ml-auto"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve to Sell
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 ml-auto">
+                          <ShieldCheck className="w-4 h-4" /> Live on Storefront
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 6: INVENTORY */}
+          {currentMenu === "inventory" && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-extrabold text-lg text-[#123E46]">
+                    Stock Movement Ledger
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        "stock-movements.csv",
+                        ["Date", "SKU/Batch", "Type", "Qty", "By", "Note"],
+                        movements.map((m) => [m.date, m.sku, m.type, m.qty, m.by, m.note])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Export CSV
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead className="bg-[#F7FBFA] text-slate-500 uppercase text-[11px]">
+                      <tr>
+                        <th className="p-3">Time</th>
+                        <th className="p-3">SKU / Batch</th>
+                        <th className="p-3">Type</th>
+                        <th className="p-3">Change</th>
+                        <th className="p-3">Staff / System</th>
+                        <th className="p-3">Note</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E8F1EF]">
+                      {movements.map((m) => (
+                        <tr key={m.id}>
+                          <td className="p-3 text-xs text-slate-500">{m.date}</td>
+                          <td className="p-3 font-mono text-xs font-bold">{m.sku}</td>
+                          <td className="p-3 text-xs">{m.type}</td>
+                          <td className={`p-3 font-bold ${m.qty < 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                            {m.qty > 0 ? `+${m.qty}` : m.qty}
+                          </td>
+                          <td className="p-3 text-xs">{m.by}</td>
+                          <td className="p-3 text-xs text-slate-600">{m.note}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
+                <h3 className="font-extrabold text-base text-[#123E46]">Approved Suppliers</h3>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {SUPPLIERS_LIST.map((sup) => (
+                    <div key={sup.id} className="p-4 rounded-xl bg-[#F7FBFA] border border-[#E8F1EF] text-xs space-y-1">
+                      <p className="font-bold text-sm text-[#123E46]">{sup.name}</p>
+                      <p className="text-slate-600">{sup.specialty}</p>
+                      <p className="text-slate-500">
+                        {sup.contact} • {sup.terms} • Lead: {sup.leadTime}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 7: ORDERS & PACKING STATION */}
+          {currentMenu === "orders" && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-extrabold text-lg text-[#123E46]">
+                    Packing Station Checklist (Mobile-Ready)
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => showToast("Printed: LIVE FISH, THIS SIDE UP + Packing Slip")}
+                    className="inline-flex items-center gap-1.5 bg-[#004E47] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print LIVE FISH Label
+                  </button>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {Object.entries(packingChecklist).map(([label, checked]) => (
+                    <label
+                      key={label}
+                      className={`flex items-center gap-2.5 p-3 rounded-xl border text-sm font-semibold cursor-pointer ${
+                        checked ? "bg-emerald-50 border-emerald-200 text-emerald-950" : "bg-[#F7FBFA] border-[#BEC9C6]"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setPackingChecklist((prev) => ({ ...prev, [label]: !prev[label] }))
+                        }
+                        className="accent-emerald-700"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F7FBFA] border border-[#BEC9C6]">
+                  <div className="flex items-center gap-2 text-xs text-slate-600">
+                    <Camera className="w-4 h-4 text-[#004E47]" />
+                    <span>Packing Photo Evidence: <strong>{packingPhotoName}</strong></span>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]?.name;
+                      if (f) {
+                        setPackingPhotoName(f);
+                        setPackingChecklist((prev) => ({ ...prev, "Packing photo saved": true }));
+                      }
+                    }}
+                    className="text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
+                <h3 className="font-extrabold text-base text-[#123E46]">Orders &amp; DOA Queue</h3>
+                <div className="space-y-2.5">
+                  {orders.map((o) => (
+                    <div
+                      key={o.id}
+                      className="p-4 rounded-xl bg-[#F7FBFA] border border-[#E8F1EF] flex flex-wrap items-center justify-between gap-3 text-sm"
+                    >
+                      <div>
+                        <p className="font-extrabold text-[#123E46]">
+                          {o.id} • {o.invoiceNumber}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {o.address.fullName} ({o.address.city}) • {o.paymentMethod}
+                        </p>
+                        {o.doaClaim && (
+                          <p className="text-xs text-rose-700 font-semibold mt-1 flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            DOA Claim {o.doaClaim.id}: {o.doaClaim.resolution} ({o.doaClaim.mediaName})
+                          </p>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <span className="inline-block text-xs font-bold bg-white border border-[#BEC9C6] px-2.5 py-1 rounded-full">
+                          {o.status}
+                        </span>
+                        <p className="font-bold text-[#123E46] mt-1">{formatPaise(o.totalPaise)}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 8: FINANCE & GST */}
+          {currentMenu === "finance" && (
+            <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-extrabold text-lg text-[#123E46]">
+                    Finance, GST &amp; Profit Summary
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    All figures stored in integer paise • HSN-wise tax ready for GST filing
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportCsv(
+                      "gst-summary.csv",
+                      ["HSN Code", "Category", "Tax Rate", "Taxable Value (INR)", "GST Collected (INR)"],
+                      [
+                        ["030111", "Live Ornamental Fish", "0%", "42800", "0"],
+                        ["701399", "Aquariums & Tanks", "18%", "64990", "11698.20"],
+                        ["842121", "Filters & Pumps", "18%", "37590", "6766.20"],
+                      ]
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export GST CSV
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-4 rounded-xl bg-[#F7FBFA]">
+                  <p className="text-xs text-slate-500">Monthly Revenue</p>
+                  <p className="text-xl font-extrabold text-[#123E46]">₹1,45,380</p>
+                </div>
+                <div className="p-4 rounded-xl bg-[#F7FBFA]">
+                  <p className="text-xs text-slate-500">Cost of Goods</p>
+                  <p className="text-xl font-extrabold text-[#123E46]">₹82,400</p>
+                </div>
+                <div className="p-4 rounded-xl bg-[#F7FBFA]">
+                  <p className="text-xs text-slate-500">Stock Loss (Deaths/Dmg)</p>
+                  <p className="text-xl font-extrabold text-rose-700">₹3,120</p>
+                </div>
+                <div className="p-4 rounded-xl bg-emerald-50">
+                  <p className="text-xs text-emerald-800">Estimated Net Profit</p>
+                  <p className="text-xl font-extrabold text-emerald-900">₹41,660</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 9: CONTENT EN / TE */}
+          {currentMenu === "content" && (
+            <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-4">
+              <h2 className="font-extrabold text-lg text-[#123E46]">
+                Bilingual Content Editor (English &amp; Telugu Side-by-Side)
+              </h2>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Hero Headline (English)</label>
+                  <input
+                    type="text"
+                    value={bannerEn}
+                    onChange={(e) => setBannerEn(e.target.value)}
+                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Hero Headline (తెలుగు)</label>
+                  <input
+                    type="text"
+                    value={bannerTe}
+                    onChange={(e) => setBannerTe(e.target.value)}
+                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  addAudit("Updated bilingual Hero Headline copy (EN/TE)");
+                  showToast("Bilingual content saved to staging");
+                }}
+                className="bg-[#004E47] text-white text-xs font-bold px-5 py-2.5 rounded-xl cursor-pointer"
+              >
+                Save Translation
+              </button>
+            </div>
+          )}
+
+          {/* VIEW 10: SETTINGS & AUDIT LOG */}
+          {currentMenu === "settings" && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-4">
+                <h2 className="font-extrabold text-lg text-[#123E46]">
+                  Phase 1 / Phase 2 Feature Switches
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Keep Phase 2 features hidden until Phase 1 launch customers are onboarded (PDF Page 4 &amp; 10).
+                </p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {Object.entries(featureSwitches).map(([k, val]) => (
+                    <label
+                      key={k}
+                      className="flex items-center justify-between p-3 rounded-xl bg-[#F7FBFA] border border-[#BEC9C6] text-sm font-semibold cursor-pointer"
+                    >
+                      <span>{k}</span>
+                      <input
+                        type="checkbox"
+                        checked={val}
+                        onChange={() => {
+                          setFeatureSwitches((prev) => ({ ...prev, [k]: !val }));
+                          addAudit(`Toggled feature switch ${k} -> ${!val}`);
+                        }}
+                        className="accent-[#004E47]"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-3">
+                <h3 className="font-extrabold text-base text-[#123E46]">
+                  Immutable Audit Log ({auditLog.length})
+                </h3>
+                <div className="space-y-2 max-h-72 overflow-y-auto">
+                  {auditLog.map((entry) => (
+                    <div key={entry.id} className="p-3 rounded-xl bg-[#F7FBFA] text-xs flex flex-wrap justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-[#123E46]">{entry.actor}</span>
+                        <span className="text-slate-600 ml-2">{entry.action}</span>
+                      </div>
+                      <span className="text-slate-400 font-mono">{entry.at}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* MODAL 1: ADD / EDIT PRODUCT MODAL (Stitch Design) */}
+      {productModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
+              <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                {productForm.editingId ? "Edit Product" : "Add New Product"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setProductModalOpen(false)}
+                aria-label="Close product modal"
+                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="p-6 space-y-4 overflow-y-auto">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                    Product Name (EN) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={productForm.nameEn}
+                    onChange={(e) => setProductForm((f) => ({ ...f, nameEn: e.target.value }))}
+                    placeholder="e.g. Ultra-Clear Rimless 45L"
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                    Product Name (తెలుగు)
+                  </label>
+                  <input
+                    type="text"
+                    value={productForm.nameTe}
+                    onChange={(e) => setProductForm((f) => ({ ...f, nameTe: e.target.value }))}
+                    placeholder="Optional Telugu title"
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Category</label>
+                  <select
+                    value={productForm.category}
+                    onChange={(e) => setProductForm((f) => ({ ...f, category: e.target.value as CategorySlug }))}
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.name.en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Availability</label>
+                  <select
+                    value={productForm.availability}
+                    onChange={(e) => {
+                      const val = e.target.value as ProductFormState["availability"];
+                      setProductForm((f) => ({
+                        ...f,
+                        availability: val,
+                        stock: val === "Out of Stock" ? 0 : val === "Low Stock" ? 3 : Math.max(f.stock, 12),
+                      }));
+                    }}
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  >
+                    <option value="In Stock">In Stock</option>
+                    <option value="Low Stock">Low Stock</option>
+                    <option value="Out of Stock">Out of Stock</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Price (₹) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={productForm.priceRupees}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, priceRupees: Number(e.target.value) || 0 }))
+                    }
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">MRP (₹)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={productForm.mrpRupees}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, mrpRupees: Number(e.target.value) || 0 }))
+                    }
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Stock Units</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={productForm.stock}
+                    onChange={(e) => {
+                      const s = Math.max(0, Number(e.target.value) || 0);
+                      setProductForm((f) => ({
+                        ...f,
+                        stock: s,
+                        availability: s === 0 ? "Out of Stock" : s <= 4 ? "Low Stock" : "In Stock",
+                      }));
+                    }}
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                    Short Spec (Shown under title)
+                  </label>
+                  <input
+                    type="text"
+                    value={productForm.spec}
+                    onChange={(e) => setProductForm((f) => ({ ...f, spec: e.target.value }))}
+                    placeholder="e.g. 28L–38L • Freshwater • Peaceful"
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">SKU Code</label>
+                  <input
+                    type="text"
+                    value={productForm.sku}
+                    onChange={(e) => setProductForm((f) => ({ ...f, sku: e.target.value }))}
+                    placeholder="SLA-FISH-101"
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] p-4 space-y-3">
+                <label className="block text-xs font-semibold text-[#191C1C]">
+                  Product Image (Choose from Media Library or Upload)
+                </label>
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 rounded-xl border border-[#BEC9C6] bg-white overflow-hidden shrink-0">
+                    <img
+                      src={productForm.imageUrl}
+                      alt="Product preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 space-y-2 min-w-0">
+                    <select
+                      value={productForm.imageUrl}
+                      onChange={(e) => setProductForm((f) => ({ ...f, imageUrl: e.target.value }))}
+                      className="w-full rounded-lg border border-[#BEC9C6] bg-white px-3 py-2 text-xs focus:border-[#004E47] focus:outline-none"
+                    >
+                      {mediaLibrary.map((m) => (
+                        <option key={m.id} value={m.url}>
+                          {m.name} ({m.categoryHint})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) =>
+                        handleFileUploadRead(e.target.files?.[0], (dataUrl, name) => {
+                          addMediaItem({
+                            name: name || "Uploaded Product Photo",
+                            url: dataUrl,
+                            categoryHint: "Custom Upload",
+                          });
+                          setProductForm((f) => ({ ...f, imageUrl: dataUrl }));
+                          showToast("Uploaded image attached to form");
+                        })
+                      }
+                      className="block w-full text-xs text-[#3F4947]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setProductModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs sm:text-sm font-semibold text-[#191C1C] hover:bg-[#F0F6F5] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer"
+                >
+                  {productForm.editingId ? "Save Changes" : "Create Product"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: CHANGE / UPLOAD IMAGE MODAL (Stitch Design) */}
+      {imageModalTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-xl rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
+              <div>
+                <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                  {imageModalTarget.kind === "upload"
+                    ? "Upload Photo to Media Library"
+                    : `Change Image — ${imageModalTarget.title}`}
+                </h2>
+                <p className="text-xs text-[#3F4947]">
+                  Upload a photo from your device or choose an existing store asset below.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImageModalTarget(null)}
+                aria-label="Close image modal"
+                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 overflow-y-auto">
+              {/* Upload Zone */}
+              <div className="rounded-xl border-2 border-dashed border-[#BEC9C6] bg-[#F7FBFA] p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center shrink-0">
+                      <UploadCloud className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-[#191C1C]">Upload Image File</p>
+                      <p className="text-xs text-[#3F4947]">JPG, PNG, SVG, or WebP from your computer</p>
+                    </div>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      handleFileUploadRead(e.target.files?.[0], (dataUrl, fileName) => {
+                        setPendingUploadUrl(dataUrl);
+                        if (!pendingUploadName) setPendingUploadName(fileName);
+                      })
+                    }
+                    className="text-xs text-[#3F4947] max-w-[220px]"
+                  />
+                </div>
+
+                {pendingUploadUrl && (
+                  <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E8F1EF]">
+                    <img
+                      src={pendingUploadUrl}
+                      alt="Upload preview"
+                      className="w-14 h-14 rounded-lg object-cover border border-[#BEC9C6] bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={pendingUploadName}
+                      onChange={(e) => setPendingUploadName(e.target.value)}
+                      placeholder="Photo title (e.g. Red Discus Close-up)"
+                      className="flex-1 min-w-[160px] rounded-lg border border-[#BEC9C6] bg-white px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleApplyImageChoice(pendingUploadUrl, pendingUploadName)}
+                      className="px-4 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                    >
+                      {imageModalTarget.kind === "upload" ? "Save to Library" : "Use Uploaded Photo"}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Media Library Grid Picker */}
+              {imageModalTarget.kind !== "upload" && (
+                <div className="space-y-2.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#3F4947]">
+                    Or Pick from Store Media Library ({mediaLibrary.length})
+                  </p>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-64 overflow-y-auto pr-1">
+                    {mediaLibrary.map((m) => {
+                      const isCurrent = imageModalTarget.currentImage === m.url;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleApplyImageChoice(m.url, m.name)}
+                          className={`group text-left rounded-xl border overflow-hidden transition cursor-pointer ${
+                            isCurrent
+                              ? "border-[#004E47] ring-2 ring-[#004E47]"
+                              : "border-[#BEC9C6] hover:border-[#004E47]"
+                          }`}
+                        >
+                          <div className="aspect-square bg-[#F0F6F5] relative overflow-hidden">
+                            <img
+                              src={m.url}
+                              alt={m.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition"
+                            />
+                            {isCurrent && (
+                              <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#004E47] text-white flex items-center justify-center">
+                                <Check className="w-3 h-3" />
+                              </span>
+                            )}
+                          </div>
+                          <p className="p-1.5 text-[11px] font-medium text-[#191C1C] truncate bg-white">
+                            {m.name}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: ADD CATEGORY MODAL */}
+      {categoryModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
+              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Add New Category</h2>
+              <button
+                type="button"
+                onClick={() => setCategoryModalOpen(false)}
+                aria-label="Close category modal"
+                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCategory} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Category Name (EN) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCategoryNameEn}
+                  onChange={(e) => setNewCategoryNameEn(e.target.value)}
+                  placeholder="e.g. Nano Hardscape Stones"
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                    Telugu Name
+                  </label>
+                  <input
+                    type="text"
+                    value={newCategoryNameTe}
+                    onChange={(e) => setNewCategoryNameTe(e.target.value)}
+                    placeholder="Optional తెలుగు"
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Group</label>
+                  <select
+                    value={newCategoryGroup}
+                    onChange={(e) => setNewCategoryGroup(e.target.value as CategoryGroup)}
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                  >
+                    <option value="livestock">Livestock</option>
+                    <option value="plant">Plant</option>
+                    <option value="equipment">Equipment</option>
+                    <option value="food">Food</option>
+                    <option value="medicine">Medicine</option>
+                    <option value="service">Service</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Description
+                </label>
+                <input
+                  type="text"
+                  value={newCategoryDesc}
+                  onChange={(e) => setNewCategoryDesc(e.target.value)}
+                  placeholder="Dragon stone, Seiryu stone & driftwood layouts"
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Cover Image
+                </label>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={newCategoryImage}
+                    alt="Category cover"
+                    className="w-12 h-12 rounded-lg object-cover border border-[#BEC9C6]"
+                  />
+                  <select
+                    value={newCategoryImage}
+                    onChange={(e) => setNewCategoryImage(e.target.value)}
+                    className="flex-1 rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-xs"
+                  >
+                    {mediaLibrary.map((m) => (
+                      <option key={m.id} value={m.url}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-[#123E46] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                >
+                  Create Category
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
