@@ -173,7 +173,7 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
   },
   inventory: {
     title: "Inventory & Suppliers",
-    subtitle: "Stock movement ledger and approved breeder & hardware vendor directory.",
+    subtitle: "Track SKU stock thresholds, aquaculture breeder partners, and incoming purchase orders.",
   },
   orders: {
     title: "Orders & Oxygen Packing",
@@ -225,6 +225,36 @@ export default function AdminDashboardPage() {
   const [batches, setBatches] = useState<LivestockBatch[]>(INITIAL_LIVESTOCK_BATCHES);
   const [movements, setMovements] = useState(INITIAL_STOCK_MOVEMENTS);
   const [auditLog, setAuditLog] = useState(INITIAL_AUDIT_LOG);
+
+  // Inventory & Suppliers state (Stitch Admin Inventory screen)
+  const [invTab, setInvTab] = useState<"stock" | "suppliers" | "pos">("stock");
+  const [stockFilter, setStockFilter] = useState<"all" | "low">("all");
+  const [purchaseOrders, setPurchaseOrders] = useState([
+    {
+      id: "PO-2026-041",
+      supplier: "Sea Land Hardware Studio",
+      items: "12 units (OptiClear 60P, Heaters)",
+      totalRupees: 38400,
+      eta: "10 Dec 2026",
+      status: "In Transit" as "In Transit" | "Pending Dispatch" | "Received",
+    },
+    {
+      id: "PO-2026-040",
+      supplier: "Chennai Aqua Breeders",
+      items: "18 units (WRGB LEDs, Anubias Cups)",
+      totalRupees: 46250,
+      eta: "08 Dec 2026",
+      status: "Pending Dispatch" as "In Transit" | "Pending Dispatch" | "Received",
+    },
+    {
+      id: "PO-2026-039",
+      supplier: "Kaveri Ornamental Farms",
+      items: "140 livestock (Cardinal Tetra, Shrimp)",
+      totalRupees: 21800,
+      eta: "05 Dec 2026",
+      status: "Received" as "In Transit" | "Pending Dispatch" | "Received",
+    },
+  ]);
 
   // Modals state
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -643,6 +673,73 @@ export default function AdminDashboardPage() {
     setBatchModalOpen(false);
   };
 
+  const handleCreatePo = (supplierName = "Sea Land Hardware Studio") => {
+    const nextNum = 42 + purchaseOrders.length;
+    const poId = `PO-2026-0${nextNum}`;
+    setPurchaseOrders((prev) => [
+      {
+        id: poId,
+        supplier: supplierName,
+        items: "10 units (Restock Replenishment)",
+        totalRupees: 18500,
+        eta: "12 Dec 2026",
+        status: "Pending Dispatch",
+      },
+      ...prev,
+    ]);
+    addAudit(`Created purchase order ${poId} for ${supplierName}`);
+    showToast(`Created ${poId} for ${supplierName}`);
+    setInvTab("pos");
+  };
+
+  const handleMarkPoReceived = (poId: string) => {
+    setPurchaseOrders((prev) =>
+      prev.map((po) => (po.id === poId ? { ...po, status: "Received" } : po))
+    );
+    addAudit(`Marked purchase order ${poId} received in warehouse`);
+    showToast(`${poId} marked received in warehouse`);
+  };
+
+  const handleRestockVariant = (productId: string, variantId: string, sku: string) => {
+    const prod = products.find((p) => p.id === productId);
+    if (!prod) return;
+    const updated: Product = {
+      ...prod,
+      variants: prod.variants.map((v) =>
+        v.id === variantId ? { ...v, stock: v.stock + 10 } : v
+      ),
+    };
+    upsertProduct(updated);
+    setMovements((prev) => [
+      {
+        id: `sm-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 16).replace("T", " "),
+        sku,
+        type: "Purchase",
+        qty: 10,
+        by: role,
+        note: "Quick +10 warehouse restock",
+      },
+      ...prev,
+    ]);
+    addAudit(`Restocked +10 units for ${sku} (${prod.name.en})`);
+    showToast(`Added +10 units to ${sku}`);
+  };
+
+  const allInventorySkus = useMemo(
+    () =>
+      products.flatMap((p) =>
+        p.variants.map((v) => ({
+          product: p,
+          variant: v,
+          catName: categories.find((c) => c.slug === p.category)?.name.en ?? p.category,
+        }))
+      ),
+    [products, categories]
+  );
+
+  const openPurchaseOrdersCount = purchaseOrders.filter((p) => p.status !== "Received").length;
+
   const totalDeathsToday = batches.reduce((s, b) => s + (b.mortalityCount > 0 ? 1 : 0), 0);
   const doaOrders = orders.filter((o) => Boolean(o.doaClaim));
   const openDoaClaims = doaOrders.filter((o) => o.doaClaim?.status === "Under Review").length;
@@ -673,7 +770,7 @@ export default function AdminDashboardPage() {
     { id: "livestock", label: "Livestock & Quarantine", icon: Fish, badge: batches.length },
     { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
     { id: "doa", label: "DOA Claims & Refunds", icon: RotateCcw, badge: openDoaClaims },
-    { id: "inventory", label: "Inventory", icon: Boxes },
+    { id: "inventory", label: "Inventory & Suppliers", icon: Boxes, badge: lowStockVariants.length },
     { id: "finance", label: "Finance & GST", icon: IndianRupee },
     { id: "content", label: "Content (EN/TE)", icon: FileEdit },
     { id: "settings", label: "Settings & Audit", icon: Settings },
@@ -910,7 +1007,16 @@ export default function AdminDashboardPage() {
               <span className="hidden sm:inline">Upload Image</span>
             </button>
 
-            {(currentMenu === "livestock" || currentMenu === "orders" || currentMenu === "doa") &&
+            {currentMenu === "inventory" && allowedMenus.includes("inventory") ? (
+              <button
+                type="button"
+                onClick={() => handleCreatePo()}
+                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Purchase Order</span>
+              </button>
+            ) : (currentMenu === "livestock" || currentMenu === "orders" || currentMenu === "doa") &&
             allowedMenus.includes("livestock") ? (
               <button
                 type="button"
@@ -1592,73 +1698,377 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 6: INVENTORY */}
+          {/* VIEW 6: INVENTORY & SUPPLIERS (Stitch Stock Levels, Suppliers & Purchase Orders) */}
           {currentMenu === "inventory" && (
             <div className="space-y-6">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-extrabold text-lg text-[#123E46]">
-                    Stock Movement Ledger
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportCsv(
-                        "stock-movements.csv",
-                        ["Date", "SKU/Batch", "Type", "Qty", "By", "Note"],
-                        movements.map((m) => [m.date, m.sku, m.type, m.qty, m.by, m.note])
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Export CSV
-                  </button>
+              {/* Inventory KPI Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Total Active SKUs</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      {allInventorySkus.length}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                    <Boxes className="w-5 h-5" />
+                  </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead className="bg-[#F7FBFA] text-slate-500 uppercase text-[11px]">
-                      <tr>
-                        <th className="p-3">Time</th>
-                        <th className="p-3">SKU / Batch</th>
-                        <th className="p-3">Type</th>
-                        <th className="p-3">Change</th>
-                        <th className="p-3">Staff / System</th>
-                        <th className="p-3">Note</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E8F1EF]">
-                      {movements.map((m) => (
-                        <tr key={m.id}>
-                          <td className="p-3 text-xs text-slate-500">{m.date}</td>
-                          <td className="p-3 font-mono text-xs font-bold">{m.sku}</td>
-                          <td className="p-3 text-xs">{m.type}</td>
-                          <td className={`p-3 font-bold ${m.qty < 0 ? "text-rose-600" : "text-emerald-700"}`}>
-                            {m.qty > 0 ? `+${m.qty}` : m.qty}
-                          </td>
-                          <td className="p-3 text-xs">{m.by}</td>
-                          <td className="p-3 text-xs text-slate-600">{m.note}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Low Stock Alerts</p>
+                    <p className="text-2xl font-bold text-[#BA1A1A] font-mono tabular-nums mt-0.5">
+                      {lowStockVariants.length}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#FFDAD6] text-[#93000A] flex items-center justify-center">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Verified Suppliers</p>
+                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                      {SUPPLIERS_LIST.length}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Open Purchase Orders</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      {openPurchaseOrdersCount}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                    <ClipboardCheck className="w-5 h-5" />
+                  </div>
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
-                <h3 className="font-extrabold text-base text-[#123E46]">Approved Suppliers</h3>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {SUPPLIERS_LIST.map((sup) => (
-                    <div key={sup.id} className="p-4 rounded-xl bg-[#F7FBFA] border border-[#E8F1EF] text-xs space-y-1">
-                      <p className="font-bold text-sm text-[#123E46]">{sup.name}</p>
-                      <p className="text-slate-600">{sup.specialty}</p>
-                      <p className="text-slate-500">
-                        {sup.contact} • {sup.terms} • Lead: {sup.leadTime}
-                      </p>
-                    </div>
+              {/* Sub-Navigation Pills: Stock Levels | Suppliers | Purchase Orders */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "stock", label: `Stock Levels (${allInventorySkus.length})` },
+                      { id: "suppliers", label: `Suppliers (${SUPPLIERS_LIST.length})` },
+                      { id: "pos", label: `Purchase Orders (${purchaseOrders.length})` },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setInvTab(t.id)}
+                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                        invTab === t.id
+                          ? "bg-[#123E46] text-white"
+                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
                   ))}
                 </div>
+
+                {invTab === "stock" && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStockFilter("all")}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                        stockFilter === "all"
+                          ? "bg-[#004E47] text-white"
+                          : "bg-[#F0F6F5] text-[#191C1C]"
+                      }`}
+                    >
+                      All SKUs
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStockFilter("low")}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                        stockFilter === "low"
+                          ? "bg-[#004E47] text-white"
+                          : "bg-[#F0F6F5] text-[#191C1C]"
+                      }`}
+                    >
+                      Low Stock Only ({lowStockVariants.length})
+                    </button>
+                  </div>
+                )}
               </div>
+
+              {/* SUB-TAB 1: STOCK LEVELS TABLE + STOCK MOVEMENT LEDGER */}
+              {invTab === "stock" && (
+                <div className="space-y-6">
+                  <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                      <h2 className="font-headline font-bold text-base sm:text-lg text-[#191C1C]">
+                        Warehouse Stock Levels
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportCsv(
+                            "warehouse-stock-levels.csv",
+                            ["SKU", "Product", "Variant", "Category", "On Hand", "Reorder At", "Unit Price (INR)"],
+                            allInventorySkus.map(({ product: p, variant: v, catName }) => [
+                              v.sku,
+                              p.name.en,
+                              v.label,
+                              catName,
+                              v.stock,
+                              4,
+                              v.pricePaise / 100,
+                            ])
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Export Stock CSV
+                      </button>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-sm">
+                        <thead>
+                          <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                            <th className="py-3 px-4">SKU &amp; Product</th>
+                            <th className="py-3 px-4">Category</th>
+                            <th className="py-3 px-4">On Hand</th>
+                            <th className="py-3 px-4">Reorder At</th>
+                            <th className="py-3 px-4">Selling Price</th>
+                            <th className="py-3 px-4">Status</th>
+                            <th className="py-3 px-4 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E8F1EF]">
+                          {allInventorySkus
+                            .filter(({ variant: v }) => (stockFilter === "low" ? v.stock <= 4 : true))
+                            .map(({ product: p, variant: v, catName }) => {
+                              const isLow = v.stock <= 4;
+                              return (
+                                <tr key={`${p.id}-${v.id}`} className="hover:bg-[#F7FBFA]">
+                                  <td className="py-3 px-4">
+                                    <div className="flex items-center gap-3">
+                                      <img
+                                        src={p.images[0]}
+                                        alt={p.name.en}
+                                        className="w-10 h-10 rounded-lg object-cover border border-[#BEC9C6] shrink-0"
+                                      />
+                                      <div>
+                                        <p className="font-semibold text-[#191C1C] leading-snug">
+                                          {p.name.en} <span className="text-xs font-normal text-[#3F4947]">({v.label})</span>
+                                        </p>
+                                        <p className="font-mono text-xs text-[#3F4947]">{v.sku}</p>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4 text-xs text-[#3F4947]">{catName}</td>
+                                  <td className="py-3 px-4 font-mono font-bold text-[#191C1C] tabular-nums">
+                                    {v.stock}
+                                  </td>
+                                  <td className="py-3 px-4 font-mono text-xs text-[#3F4947] tabular-nums">4</td>
+                                  <td className="py-3 px-4 font-mono font-semibold text-[#123E46] tabular-nums">
+                                    {formatPaise(v.pricePaise)}
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <span
+                                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                        isLow
+                                          ? "bg-[#FFDAD6] text-[#93000A]"
+                                          : "bg-[#C9E6E0] text-[#123E46]"
+                                      }`}
+                                    >
+                                      {isLow ? "Low Stock" : "Healthy"}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRestockVariant(p.id, v.id, v.sku)}
+                                      className="px-3 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                    >
+                                      +10 Restock
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Stock Movement Ledger (Phase 1 PDF Tab 5) */}
+                  <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-extrabold text-base text-[#123E46]">
+                        Stock Movement Ledger
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportCsv(
+                            "stock-movements.csv",
+                            ["Date", "SKU/Batch", "Type", "Qty", "By", "Note"],
+                            movements.map((m) => [m.date, m.sku, m.type, m.qty, m.by, m.note])
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-full cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Export Movements CSV
+                      </button>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs sm:text-sm">
+                        <thead className="bg-[#F0F6F5] text-[#3F4947] uppercase text-[11px]">
+                          <tr>
+                            <th className="p-3">Time</th>
+                            <th className="p-3">SKU / Batch</th>
+                            <th className="p-3">Type</th>
+                            <th className="p-3">Change</th>
+                            <th className="p-3">Staff / System</th>
+                            <th className="p-3">Note</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E8F1EF]">
+                          {movements.map((m) => (
+                            <tr key={m.id}>
+                              <td className="p-3 text-xs text-slate-500">{m.date}</td>
+                              <td className="p-3 font-mono text-xs font-bold">{m.sku}</td>
+                              <td className="p-3 text-xs">{m.type}</td>
+                              <td className={`p-3 font-bold ${m.qty < 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                                {m.qty > 0 ? `+${m.qty}` : m.qty}
+                              </td>
+                              <td className="p-3 text-xs">{m.by}</td>
+                              <td className="p-3 text-xs text-slate-600">{m.note}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 2: VERIFIED SUPPLIERS */}
+              {invTab === "suppliers" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+                  {SUPPLIERS_LIST.map((sup) => (
+                    <article
+                      key={sup.id}
+                      className="bg-white border border-[#BEC9C6] rounded-xl p-5 flex flex-col justify-between gap-4 h-full"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[#17675F] uppercase">
+                            {sup.id}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-[11px] font-semibold whitespace-nowrap">
+                            {sup.leadTime}
+                          </span>
+                        </div>
+                        <h3 className="font-headline font-bold text-base text-[#191C1C]">
+                          {sup.name}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-[#3F4947]">{sup.specialty}</p>
+                      </div>
+
+                      <div className="space-y-3 pt-3 border-t border-[#E8F1EF]">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-[#3F4947]">{sup.terms}</span>
+                          <span className="font-mono text-[#191C1C] tabular-nums">{sup.contact}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCreatePo(sup.name)}
+                          className="w-full py-2 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Create Purchase Order
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              {/* SUB-TAB 3: PURCHASE ORDERS */}
+              {invTab === "pos" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <div>
+                      <h2 className="font-headline font-bold text-base sm:text-lg text-[#191C1C]">
+                        Purchase Orders ({purchaseOrders.length})
+                      </h2>
+                      <p className="text-xs text-[#3F4947]">Supplier Intake &amp; GST Invoices</p>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">PO Number</th>
+                          <th className="py-3 px-4">Supplier</th>
+                          <th className="py-3 px-4">Line Items</th>
+                          <th className="py-3 px-4">Order Total</th>
+                          <th className="py-3 px-4">ETA</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {purchaseOrders.map((po) => {
+                          const isReceived = po.status === "Received";
+                          return (
+                            <tr key={po.id} className="hover:bg-[#F7FBFA]">
+                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{po.id}</td>
+                              <td className="py-3 px-4 font-semibold text-[#191C1C]">{po.supplier}</td>
+                              <td className="py-3 px-4 text-xs text-[#3F4947]">{po.items}</td>
+                              <td className="py-3 px-4 font-mono font-bold text-[#123E46] tabular-nums">
+                                ₹{po.totalRupees.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4 text-xs text-[#3F4947]">{po.eta}</td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                    isReceived
+                                      ? "bg-[#C9E6E0] text-[#123E46]"
+                                      : "bg-[#FFDBCF] text-[#52220F]"
+                                  }`}
+                                >
+                                  {po.status}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                {isReceived ? (
+                                  <span className="text-xs font-semibold text-[#17675F]">Logged</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMarkPoReceived(po.id)}
+                                    className="px-3 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                  >
+                                    Mark Received
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
