@@ -184,8 +184,8 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
     subtitle: "Review unboxing videos/photos and approve Dead-on-Arrival refunds or replacements.",
   },
   finance: {
-    title: "Finance, GST & Profit Summary",
-    subtitle: "Integer paise accounting and HSN-wise GST export summary.",
+    title: "GST & Financial Ledger",
+    subtitle: "Track HSN tax slabs across livestock and hardware, Razorpay settlements, and DOA credit notes.",
   },
   content: {
     title: "Bilingual Content Editor (EN / తెలుగు)",
@@ -254,6 +254,25 @@ export default function AdminDashboardPage() {
       eta: "05 Dec 2026",
       status: "Received" as "In Transit" | "Pending Dispatch" | "Received",
     },
+  ]);
+
+  // Finance & GST Ledger state (Stitch Admin GST Financials screen)
+  const [finTab, setFinTab] = useState<"gst" | "payouts" | "refunds">("gst");
+  const [gstInvoices, setGstInvoices] = useState([
+    { id: "INV-26-1042", customer: "Arjun Menon • Kerala", taxable: 8490, gst: 1528, total: 10018, status: "Pending Review" as "Pending Review" | "Verified" },
+    { id: "INV-26-1041", customer: "Priya Nair • Karnataka", taxable: 4250, gst: 510, total: 4760, status: "Pending Review" as "Pending Review" | "Verified" },
+    { id: "INV-26-1040", customer: "Rohan Verma • Maharashtra", taxable: 2680, gst: 0, total: 2680, status: "Verified" as "Pending Review" | "Verified" },
+    { id: "INV-26-1039", customer: "Ananya Iyer • Tamil Nadu", taxable: 12400, gst: 2232, total: 14632, status: "Verified" as "Pending Review" | "Verified" },
+  ]);
+  const [payouts, setPayouts] = useState([
+    { id: "SET-9084", date: "07 Dec 2026", gross: 142600, fee: 2852, net: 139748, status: "Pending Recon" as "Pending Recon" | "Reconciled" },
+    { id: "SET-9083", date: "05 Dec 2026", gross: 168400, fee: 3368, net: 165032, status: "Reconciled" as "Pending Recon" | "Reconciled" },
+    { id: "SET-9082", date: "03 Dec 2026", gross: 130010, fee: 2600, net: 127410, status: "Reconciled" as "Pending Recon" | "Reconciled" },
+  ]);
+  const [doaCreditNotes, setDoaCreditNotes] = useState([
+    { id: "CN-2026-019", order: "ORD-8841 • DOA-104", reason: "3 Cardinal Tetras DOA in transit", amount: 960, status: "Approved" as "Approved" | "Settled" },
+    { id: "CN-2026-018", order: "ORD-8829 • DOA-103", reason: "Crystal Red Shrimp oxygen bag leak", amount: 1490, status: "Settled" as "Approved" | "Settled" },
+    { id: "CN-2026-017", order: "ORD-8812 • DOA-102", reason: "Anubias tissue cup transit damage", amount: 1000, status: "Settled" as "Approved" | "Settled" },
   ]);
 
   // Modals state
@@ -738,6 +757,37 @@ export default function AdminDashboardPage() {
     [products, categories]
   );
 
+  const handleVerifyInvoice = (invId: string) => {
+    setGstInvoices((prev) =>
+      prev.map((inv) => (inv.id === invId ? { ...inv, status: "Verified" } : inv))
+    );
+    addAudit(`Verified invoice ${invId} for GSTR-1 filing`);
+    showToast(`${invId} verified for GSTR-1`);
+  };
+
+  const handleMarkGstrReady = () => {
+    setGstInvoices((prev) => prev.map((inv) => ({ ...inv, status: "Verified" })));
+    addAudit("Verified all December 2026 invoices for GSTR-1 filing");
+    showToast("All December invoices verified for GSTR-1");
+  };
+
+  const handleReconcilePayout = (batchId: string) => {
+    setPayouts((prev) =>
+      prev.map((p) => (p.id === batchId ? { ...p, status: "Reconciled" } : p))
+    );
+    addAudit(`Reconciled Razorpay settlement batch ${batchId}`);
+    showToast(`Settlement ${batchId} reconciled`);
+  };
+
+  const handleSettleCreditNote = (cnId: string) => {
+    setDoaCreditNotes((prev) =>
+      prev.map((c) => (c.id === cnId ? { ...c, status: "Settled" } : c))
+    );
+    addAudit(`Settled DOA credit note ${cnId}`);
+    showToast(`Credit note ${cnId} settled`);
+  };
+
+  const pendingGstCount = gstInvoices.filter((i) => i.status === "Pending Review").length;
   const openPurchaseOrdersCount = purchaseOrders.filter((p) => p.status !== "Received").length;
 
   const totalDeathsToday = batches.reduce((s, b) => s + (b.mortalityCount > 0 ? 1 : 0), 0);
@@ -771,7 +821,7 @@ export default function AdminDashboardPage() {
     { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
     { id: "doa", label: "DOA Claims & Refunds", icon: RotateCcw, badge: openDoaClaims },
     { id: "inventory", label: "Inventory & Suppliers", icon: Boxes, badge: lowStockVariants.length },
-    { id: "finance", label: "Finance & GST", icon: IndianRupee },
+    { id: "finance", label: "GST & Financials", icon: IndianRupee, badge: pendingGstCount },
     { id: "content", label: "Content (EN/TE)", icon: FileEdit },
     { id: "settings", label: "Settings & Audit", icon: Settings },
   ];
@@ -1007,7 +1057,16 @@ export default function AdminDashboardPage() {
               <span className="hidden sm:inline">Upload Image</span>
             </button>
 
-            {currentMenu === "inventory" && allowedMenus.includes("inventory") ? (
+            {currentMenu === "finance" && allowedMenus.includes("finance") ? (
+              <button
+                type="button"
+                onClick={handleMarkGstrReady}
+                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Mark GSTR-1 Ready</span>
+              </button>
+            ) : currentMenu === "inventory" && allowedMenus.includes("inventory") ? (
               <button
                 type="button"
                 onClick={() => handleCreatePo()}
@@ -2305,18 +2364,85 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 8: FINANCE & GST */}
+          {/* VIEW 8: GST & FINANCIAL LEDGER (Stitch HSN Slabs, Payouts & DOA Refund Ledger) */}
           {currentMenu === "finance" && (
-            <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-extrabold text-lg text-[#123E46]">
-                    Finance, GST &amp; Profit Summary
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    All figures stored in integer paise • HSN-wise tax ready for GST filing
-                  </p>
+            <div className="space-y-6">
+              {/* Financial KPI Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Monthly Gross Revenue</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      ₹4,86,420
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                    <IndianRupee className="w-5 h-5" />
+                  </div>
                 </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Net GST Payable</p>
+                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                      ₹41,280
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Razorpay Settled</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      ₹4,32,190
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">DOA Credit Notes</p>
+                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
+                      ₹3,450
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                    <RotateCcw className="w-5 h-5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Financial Sub-Navigation Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "gst", label: `GST & Tax Ledger (${gstInvoices.length})` },
+                      { id: "payouts", label: `Payouts & Settlements (${payouts.length})` },
+                      { id: "refunds", label: `DOA Refund Ledger (${doaCreditNotes.length})` },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setFinTab(t.id)}
+                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                        finTab === t.id
+                          ? "bg-[#123E46] text-white"
+                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
                 <button
                   type="button"
                   onClick={() =>
@@ -2324,36 +2450,279 @@ export default function AdminDashboardPage() {
                       "gst-summary.csv",
                       ["HSN Code", "Category", "Tax Rate", "Taxable Value (INR)", "GST Collected (INR)"],
                       [
-                        ["030111", "Live Ornamental Fish", "0%", "42800", "0"],
-                        ["701399", "Aquariums & Tanks", "18%", "64990", "11698.20"],
-                        ["842121", "Filters & Pumps", "18%", "37590", "6766.20"],
+                        ["0301", "Live Fish & Plants", "0% Exempt", "192400", "0"],
+                        ["2309", "Fish Food & Care", "12% GST", "84500", "10140"],
+                        ["7013 / 8421", "Tanks & Filters", "18% GST", "173000", "31140"],
                       ]
                     )
                   }
-                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" /> Export GST CSV
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-4 rounded-xl bg-[#F7FBFA]">
-                  <p className="text-xs text-slate-500">Monthly Revenue</p>
-                  <p className="text-xl font-extrabold text-[#123E46]">₹1,45,380</p>
+              {/* SUB-TAB 1: GST & TAX LEDGER */}
+              {finTab === "gst" && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      HSN Tax Slab Summary
+                    </h2>
+                    <span className="text-xs font-mono text-[#3F4947]">
+                      December 2026 • GSTIN 32AABCS1429Q1Z4
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                    {[
+                      {
+                        hsn: "HSN 0301 • 0% Exempt",
+                        badge: "Live Fish & Plants",
+                        taxable: "₹1,92,400",
+                        taxLabel: "CGST + SGST",
+                        taxVal: "₹0",
+                      },
+                      {
+                        hsn: "HSN 2309 • 12% GST",
+                        badge: "Fish Food & Care",
+                        taxable: "₹84,500",
+                        taxLabel: "CGST + SGST (6%+6%)",
+                        taxVal: "₹10,140",
+                      },
+                      {
+                        hsn: "HSN 7013 / 8421 • 18%",
+                        badge: "Tanks & Filters",
+                        taxable: "₹1,73,000",
+                        taxLabel: "CGST + SGST (9%+9%)",
+                        taxVal: "₹31,140",
+                      },
+                    ].map((slab) => (
+                      <article
+                        key={slab.hsn}
+                        className="bg-white border border-[#BEC9C6] rounded-xl p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[#17675F]">{slab.hsn}</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-[11px] font-semibold whitespace-nowrap">
+                            {slab.badge}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs text-[#3F4947]">Taxable Sales</span>
+                          <span className="font-mono font-bold text-lg text-[#123E46] tabular-nums">
+                            {slab.taxable}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2 pt-2 border-t border-[#E8F1EF] text-xs">
+                          <span className="text-[#3F4947]">{slab.taxLabel}</span>
+                          <span className="font-mono font-semibold text-[#191C1C] tabular-nums">
+                            {slab.taxVal}
+                          </span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+
+                  <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Invoice ID</th>
+                          <th className="py-3 px-4">Customer / State</th>
+                          <th className="py-3 px-4">Taxable Value</th>
+                          <th className="py-3 px-4">GST Amount</th>
+                          <th className="py-3 px-4">Total</th>
+                          <th className="py-3 px-4">Filing Status</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {gstInvoices.map((inv) => {
+                          const isVerified = inv.status === "Verified";
+                          return (
+                            <tr key={inv.id} className="hover:bg-[#F7FBFA]">
+                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{inv.id}</td>
+                              <td className="py-3 px-4 text-xs sm:text-sm text-[#191C1C]">{inv.customer}</td>
+                              <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">
+                                ₹{inv.taxable.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4 font-mono tabular-nums text-[#3F4947]">
+                                ₹{inv.gst.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#123E46]">
+                                ₹{inv.total.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                    isVerified
+                                      ? "bg-[#C9E6E0] text-[#123E46]"
+                                      : "bg-[#FFDBCF] text-[#52220F]"
+                                  }`}
+                                >
+                                  {inv.status}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                {isVerified ? (
+                                  <span className="text-xs font-semibold text-[#17675F]">Ready</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleVerifyInvoice(inv.id)}
+                                    className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                  >
+                                    Verify
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <div className="p-4 rounded-xl bg-[#F7FBFA]">
-                  <p className="text-xs text-slate-500">Cost of Goods</p>
-                  <p className="text-xl font-extrabold text-[#123E46]">₹82,400</p>
+              )}
+
+              {/* SUB-TAB 2: PAYOUTS & SETTLEMENTS */}
+              {finTab === "payouts" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      Gateway Payouts &amp; Settlements
+                    </h2>
+                    <span className="text-xs text-[#3F4947]">Razorpay • T+2 Settlement Cycle</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Batch ID</th>
+                          <th className="py-3 px-4">Date</th>
+                          <th className="py-3 px-4">Gross Capture</th>
+                          <th className="py-3 px-4">Gateway Fee</th>
+                          <th className="py-3 px-4">Net Settled</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {payouts.map((p) => {
+                          const isRecon = p.status === "Reconciled";
+                          return (
+                            <tr key={p.id} className="hover:bg-[#F7FBFA]">
+                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{p.id}</td>
+                              <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{p.date}</td>
+                              <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">
+                                ₹{p.gross.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4 font-mono tabular-nums text-[#3F4947]">
+                                ₹{p.fee.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#17675F]">
+                                ₹{p.net.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                    isRecon
+                                      ? "bg-[#C9E6E0] text-[#123E46]"
+                                      : "bg-[#FFDBCF] text-[#52220F]"
+                                  }`}
+                                >
+                                  {p.status}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                {isRecon ? (
+                                  <span className="text-xs font-semibold text-[#17675F]">Matched</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleReconcilePayout(p.id)}
+                                    className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                  >
+                                    Reconcile
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <div className="p-4 rounded-xl bg-[#F7FBFA]">
-                  <p className="text-xs text-slate-500">Stock Loss (Deaths/Dmg)</p>
-                  <p className="text-xl font-extrabold text-rose-700">₹3,120</p>
+              )}
+
+              {/* SUB-TAB 3: DOA REFUND LEDGER */}
+              {finTab === "refunds" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      DOA Credit Notes &amp; Refunds
+                    </h2>
+                    <span className="text-xs text-[#3F4947]">Livestock Guarantee Adjustments</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Credit Note</th>
+                          <th className="py-3 px-4">Order &amp; Claim</th>
+                          <th className="py-3 px-4">Reason</th>
+                          <th className="py-3 px-4">Refund Amount</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {doaCreditNotes.map((r) => {
+                          const isSettled = r.status === "Settled";
+                          return (
+                            <tr key={r.id} className="hover:bg-[#F7FBFA]">
+                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{r.id}</td>
+                              <td className="py-3 px-4 font-mono text-xs sm:text-sm text-[#191C1C]">
+                                {r.order}
+                              </td>
+                              <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{r.reason}</td>
+                              <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#6C3521]">
+                                ₹{r.amount.toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                    isSettled
+                                      ? "bg-[#C9E6E0] text-[#123E46]"
+                                      : "bg-[#FFDBCF] text-[#52220F]"
+                                  }`}
+                                >
+                                  {r.status}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                {isSettled ? (
+                                  <span className="text-xs font-semibold text-[#17675F]">Completed</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSettleCreditNote(r.id)}
+                                    className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                  >
+                                    Mark Settled
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <div className="p-4 rounded-xl bg-emerald-50">
-                  <p className="text-xs text-emerald-800">Estimated Net Profit</p>
-                  <p className="text-xl font-extrabold text-emerald-900">₹41,660</p>
-                </div>
-              </div>
+              )}
             </div>
           )}
 
