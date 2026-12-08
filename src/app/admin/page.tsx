@@ -60,6 +60,7 @@ import { ContentCmsManager } from "@/components/admin/ContentCmsManager";
 import { SpeciesCompatibilityManager } from "@/components/admin/SpeciesCompatibilityManager";
 import { LivestockQuarantineManager } from "@/components/admin/LivestockQuarantineManager";
 import { SuppliersAndPosPanel } from "@/components/admin/SuppliersAndPosPanel";
+import { ExpensesPnlPanel } from "@/components/admin/ExpensesPnlPanel";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -392,7 +393,7 @@ export default function AdminDashboardPage() {
   const [quickStockNote, setQuickStockNote] = useState("Inventory stock count updated by Admin");
 
   // Finance & GST Ledger state
-  const [finTab, setFinTab] = useState<"gst" | "payouts" | "refunds">("gst");
+  const [finTab, setFinTab] = useState<"gst" | "payouts" | "refunds" | "expenses">("gst");
   const [gstInvoices, setGstInvoices] = useState<GstInvoiceRow[]>([
     { id: "INV-26-1042", customer: "Arjun Menon • Kerala", taxable: 8490, gst: 1528, total: 10018, status: "Pending Review" },
     { id: "INV-26-1041", customer: "Priya Nair • Karnataka", taxable: 4250, gst: 510, total: 4760, status: "Pending Review" },
@@ -3687,6 +3688,7 @@ export default function AdminDashboardPage() {
                       { id: "gst", label: `GST & Tax Ledger (${gstInvoices.length})` },
                       { id: "payouts", label: `Payouts & Settlements (${payouts.length})` },
                       { id: "refunds", label: `DOA Refund Ledger (${doaCreditNotes.length})` },
+                      { id: "expenses", label: "Expenses & P&L" },
                     ] as const
                   ).map((t) => (
                     <button
@@ -3731,22 +3733,24 @@ export default function AdminDashboardPage() {
                   >
                     <Download className="w-4 h-4 text-[#2864F0]" /> Export CSV
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openFinModal(finTab === "gst" ? "invoice" : finTab === "payouts" ? "payout" : "credit")
-                    }
-                    className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>
-                      {finTab === "gst"
-                        ? "Add Invoice"
-                        : finTab === "payouts"
-                        ? "Add Payout"
-                        : "Add Credit Note"}
-                    </span>
-                  </button>
+                  {finTab !== "expenses" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openFinModal(finTab === "gst" ? "invoice" : finTab === "payouts" ? "payout" : "credit")
+                      }
+                      className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>
+                        {finTab === "gst"
+                          ? "Add Invoice"
+                          : finTab === "payouts"
+                          ? "Add Payout"
+                          : "Add Credit Note"}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -4059,6 +4063,8 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
               )}
+
+              {finTab === "expenses" && <ExpensesPnlPanel onAudit={addAudit} />}
             </div>
           )}
 
