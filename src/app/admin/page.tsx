@@ -39,6 +39,7 @@ import {
   Calendar,
   FileText,
   Palette,
+  Truck,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -47,6 +48,7 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { formatPaise } from "@/lib/format";
 import { CouponManager } from "@/components/admin/CouponManager";
+import { DeliveryOperationsManager } from "@/components/admin/DeliveryOperationsManager";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -66,6 +68,7 @@ type AdminMenu =
   | "media"
   | "inventory"
   | "orders"
+  | "delivery"
   | "doa"
   | "finance"
   | "analytics"
@@ -253,6 +256,10 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
   orders: {
     title: "Orders & Packing",
     subtitle: "Click any order to view complete A-to-Z customer, email, address, payment, and item details.",
+  },
+  delivery: {
+    title: "Delivery & Live-Arrival Ops",
+    subtitle: "Dispatch chilled vans & express routes, verify 70% medical O2 packing, and monitor 48-hour live-arrival health.",
   },
   doa: {
     title: "Claims & Returns",
@@ -1362,6 +1369,7 @@ export default function AdminDashboardPage() {
       items: [
         { id: "inventory", label: "Inventory Management", icon: Boxes, badge: lowStockVariants.length },
         { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
+        { id: "delivery", label: "Delivery & Live Ops", icon: Truck },
         { id: "doa", label: "Claims & Returns", icon: RotateCcw, badge: openReturnRequests },
       ],
     },
@@ -3178,6 +3186,9 @@ export default function AdminDashboardPage() {
               </div>
             );
           })()}
+
+          {/* VIEW 7C: DELIVERY & LIVE-ARRIVAL OPERATIONS */}
+          {currentMenu === "delivery" && <DeliveryOperationsManager onAudit={addAudit} />}
 
           {/* VIEW 8: GST & FINANCIAL LEDGER (FULL CRUD) */}
           {currentMenu === "finance" && (
