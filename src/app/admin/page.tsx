@@ -36,6 +36,7 @@ import {
   RotateCcw,
   Users,
   UserPlus,
+  Tag,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -63,6 +64,7 @@ type AdminMenu =
   | "doa"
   | "inventory"
   | "finance"
+  | "marketing"
   | "content"
   | "settings";
 
@@ -79,10 +81,11 @@ const ROLE_ALLOWED_MENUS: Record<StaffRole, AdminMenu[]> = {
     "doa",
     "inventory",
     "finance",
+    "marketing",
     "content",
     "settings",
   ],
-  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "doa", "inventory"],
+  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "doa", "inventory", "marketing"],
   Packer: ["dashboard", "orders", "inventory"],
   "Finance Manager": ["finance", "orders", "doa", "dashboard"],
 };
@@ -189,6 +192,10 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
     title: "GST & Financial Ledger",
     subtitle: "Track HSN tax slabs across livestock and hardware, Razorpay settlements, and DOA credit notes.",
   },
+  marketing: {
+    title: "Marketing & CRM",
+    subtitle: "Manage storefront promo codes, hobbyist customer segments, and automated quarantine restock alerts.",
+  },
   content: {
     title: "Bilingual Content Editor (EN / తెలుగు)",
     subtitle: "Manage side-by-side English and Telugu storefront messaging.",
@@ -213,6 +220,7 @@ export default function AdminDashboardPage() {
     orders,
     markOrderPacked,
     approveDoaClaim,
+    toastMessage,
     showToast,
   } = useStore();
 
@@ -362,6 +370,29 @@ export default function AdminDashboardPage() {
   const [inviteRole, setInviteRole] = useState("Aquarist");
   const [inviteZone, setInviteZone] = useState("Quarantine Bay SW-02");
 
+  // Marketing & CRM state (Stitch Admin Marketing & CRM screen)
+  const [mktTab, setMktTab] = useState<"promos" | "segments" | "alerts">("promos");
+  const [promoCodes, setPromoCodes] = useState([
+    { code: "AQUASCAPE15", offer: "15% off Plants & Hardscape", minOrder: 1500, used: 68, active: true },
+    { code: "STARTER500", offer: "₹500 off Nano Tank Kits", minOrder: 2999, used: 42, active: true },
+    { code: "FREEOXYGEN", offer: "Free Insulated Live Box", minOrder: 1200, used: 119, active: true },
+    { code: "DIWALIREEF", offer: "10% off Marine Corals", minOrder: 3500, used: 84, active: false },
+  ]);
+  const [crmSegments] = useState([
+    { id: "SEG-01", name: "Planted Tank Hobbyists", members: 640, aov: 2850, desc: "Bought CO2 kits, WRGB lights, or tissue culture plants in last 90 days." },
+    { id: "SEG-02", name: "Repeat Livestock Buyers", members: 412, aov: 1940, desc: "2+ live fish or shrimp orders with zero DOA claims." },
+    { id: "SEG-03", name: "First-Time Tank Starters", members: 788, aov: 3420, desc: "Purchased starter kits; ideal for 14-day cycling & fish food follow-ups." },
+  ]);
+  const [careAlerts, setCareAlerts] = useState([
+    { id: "ALT-01", title: "Quarantine Batch Cleared — Waitlist Alert", channel: "WhatsApp + Email", sent: "318 notified", desc: "Automatically notifies subscribers when a 14-day livestock batch is approved for sale.", active: true },
+    { id: "ALT-02", title: "48-Hour Acclimation Care Guide", channel: "WhatsApp", sent: "512 delivered", desc: "Sends drip-acclimation checklist and DOA video guide upon live order delivery.", active: true },
+    { id: "ALT-03", title: "Abandoned Tank Cart Reminder", channel: "Email", sent: "94 recovered", desc: "Reminds customers 4 hours after leaving hardware or dry goods in cart.", active: false },
+  ]);
+  const [promoModalOpen, setPromoModalOpen] = useState(false);
+  const [newPromoCode, setNewPromoCode] = useState("");
+  const [newPromoOffer, setNewPromoOffer] = useState("");
+  const [newPromoMinOrder, setNewPromoMinOrder] = useState(999);
+
   const allowedMenus = ROLE_ALLOWED_MENUS[role];
   const currentMenu: AdminMenu = allowedMenus.includes(activeMenu) ? activeMenu : allowedMenus[0];
 
@@ -421,6 +452,50 @@ export default function AdminDashboardPage() {
     setInviteEmail("");
     setInviteModalOpen(false);
     setStaffTab("staff");
+  };
+
+  const handleTogglePromo = (code: string) => {
+    const target = promoCodes.find((p) => p.code === code);
+    if (!target) return;
+    const nextActive = !target.active;
+    setPromoCodes((prev) =>
+      prev.map((p) => (p.code === code ? { ...p, active: nextActive } : p))
+    );
+    addAudit(`${nextActive ? "Activated" : "Paused"} promo code ${code}`);
+    showToast(`${code} ${nextActive ? "activated" : "paused"}`);
+  };
+
+  const handleCreatePromo = (e: React.FormEvent) => {
+    e.preventDefault();
+    const formattedCode = (newPromoCode.trim() || `MONSOON${10 + promoCodes.length}`).toUpperCase();
+    const offerText = newPromoOffer.trim() || "10% off Live Shrimp & Snails";
+    setPromoCodes((prev) => [
+      { code: formattedCode, offer: offerText, minOrder: Math.max(0, newPromoMinOrder), used: 0, active: true },
+      ...prev.filter((p) => p.code !== formattedCode),
+    ]);
+    addAudit(`Created promo code ${formattedCode} (${offerText})`);
+    showToast(`Created promo code ${formattedCode}`);
+    setNewPromoCode("");
+    setNewPromoOffer("");
+    setNewPromoMinOrder(999);
+    setPromoModalOpen(false);
+    setMktTab("promos");
+  };
+
+  const handleSendBroadcast = (segName: string) => {
+    addAudit(`Queued WhatsApp/Email campaign broadcast for "${segName}"`);
+    showToast(`Broadcast queued for ${segName}`);
+  };
+
+  const handleToggleCareAlert = (id: string) => {
+    const target = careAlerts.find((a) => a.id === id);
+    if (!target) return;
+    const nextActive = !target.active;
+    setCareAlerts((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, active: nextActive } : a))
+    );
+    addAudit(`${nextActive ? "Enabled" : "Disabled"} automated trigger "${target.title}"`);
+    showToast(`${target.title} ${nextActive ? "enabled" : "disabled"}`);
   };
 
   // KPI metrics
@@ -897,6 +972,7 @@ export default function AdminDashboardPage() {
     { id: "doa", label: "DOA Claims & Refunds", icon: RotateCcw, badge: openDoaClaims },
     { id: "inventory", label: "Inventory & Suppliers", icon: Boxes, badge: lowStockVariants.length },
     { id: "finance", label: "GST & Financials", icon: IndianRupee, badge: pendingGstCount },
+    { id: "marketing", label: "Marketing & CRM", icon: Tag, badge: promoCodes.filter((p) => p.active).length },
     { id: "content", label: "Content (EN/TE)", icon: FileEdit },
     { id: "settings", label: "Staff & Permissions", icon: Users, badge: staffMembers.filter((s) => s.active).length },
   ];
@@ -1132,7 +1208,16 @@ export default function AdminDashboardPage() {
               <span className="hidden sm:inline">Upload Image</span>
             </button>
 
-            {currentMenu === "settings" && allowedMenus.includes("settings") ? (
+            {currentMenu === "marketing" && allowedMenus.includes("marketing") ? (
+              <button
+                type="button"
+                onClick={() => setPromoModalOpen(true)}
+                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Promo Code</span>
+              </button>
+            ) : currentMenu === "settings" && allowedMenus.includes("settings") ? (
               <button
                 type="button"
                 onClick={() => setInviteModalOpen(true)}
@@ -2810,7 +2895,223 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 9: CONTENT EN / TE */}
+          {/* VIEW 9: MARKETING & CRM (Stitch Promo Codes, Customer Segments & Stock/Care Alerts) */}
+          {currentMenu === "marketing" && (
+            <div className="space-y-6">
+              {/* Marketing KPI Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Active Promo Codes</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      {promoCodes.filter((p) => p.active).length}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                    <Tag className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Coupon Revenue (30d)</p>
+                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                      ₹1,24,800
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                    <IndianRupee className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">CRM Subscribers</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      1,840
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                    <Users className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Repeat Buyer Rate</p>
+                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
+                      38.4%
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                    <RotateCcw className="w-5 h-5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Sub-Navigation Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "promos", label: `Promo Codes & Offers (${promoCodes.length})` },
+                      { id: "segments", label: `Customer Segments (${crmSegments.length})` },
+                      { id: "alerts", label: `Stock & Care Alerts (${careAlerts.length})` },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setMktTab(t.id)}
+                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                        mktTab === t.id
+                          ? "bg-[#123E46] text-white"
+                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* SUB-TAB 1: PROMO CODES & OFFERS */}
+              {mktTab === "promos" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      Storefront Promo Codes
+                    </h2>
+                    <span className="text-xs text-[#3F4947]">Applied at Checkout</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Code</th>
+                          <th className="py-3 px-4">Offer</th>
+                          <th className="py-3 px-4">Min Order</th>
+                          <th className="py-3 px-4">Redemptions</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {promoCodes.map((p) => (
+                          <tr key={p.code} className="hover:bg-[#F7FBFA]">
+                            <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{p.code}</td>
+                            <td className="py-3 px-4 text-xs sm:text-sm text-[#191C1C]">{p.offer}</td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">
+                              ₹{p.minOrder.toLocaleString("en-IN")}
+                            </td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-[#3F4947]">{p.used}</td>
+                            <td className="py-3 px-4">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                  p.active
+                                    ? "bg-[#C9E6E0] text-[#123E46]"
+                                    : "bg-[#F0F6F5] text-[#3F4947]"
+                                }`}
+                              >
+                                {p.active ? "Active" : "Paused"}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePromo(p.code)}
+                                className="px-3.5 py-1.5 rounded-full bg-[#F0F6F5] hover:bg-[#B5DED7] text-[#191C1C] text-xs font-semibold cursor-pointer"
+                              >
+                                {p.active ? "Pause" : "Activate"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 2: CUSTOMER SEGMENTS */}
+              {mktTab === "segments" && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                  {crmSegments.map((seg) => (
+                    <article
+                      key={seg.id}
+                      className="bg-white border border-[#BEC9C6] rounded-xl p-5 flex flex-col justify-between gap-4 h-full"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[#17675F]">{seg.id}</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
+                            {seg.members} buyers
+                          </span>
+                        </div>
+                        <h3 className="font-headline font-bold text-base text-[#191C1C]">{seg.name}</h3>
+                        <p className="text-xs sm:text-sm text-[#3F4947]">{seg.desc}</p>
+                      </div>
+
+                      <div className="space-y-3 pt-3 border-t border-[#E8F1EF]">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[#3F4947] font-semibold">Avg Order Value</span>
+                          <span className="font-mono font-bold text-base text-[#123E46] tabular-nums">
+                            ₹{seg.aov.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSendBroadcast(seg.name)}
+                          className="w-full py-2 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Send Broadcast
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              {/* SUB-TAB 3: STOCK & CARE ALERTS */}
+              {mktTab === "alerts" && (
+                <div className="space-y-3">
+                  {careAlerts.map((a) => (
+                    <article
+                      key={a.id}
+                      className="bg-white border border-[#BEC9C6] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <h3 className="font-headline font-bold text-base text-[#191C1C]">{a.title}</h3>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-[11px] font-semibold whitespace-nowrap">
+                            {a.channel}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-[#17675F] tabular-nums">
+                            {a.sent}
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-[#3F4947]">{a.desc}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCareAlert(a.id)}
+                        className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                          a.active
+                            ? "bg-[#004E47] hover:bg-[#17675F] text-white"
+                            : "bg-[#F0F6F5] hover:bg-[#B5DED7] text-[#191C1C]"
+                        }`}
+                      >
+                        {a.active ? "Enabled" : "Disabled"}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* VIEW 9B: CONTENT EN / TE */}
           {currentMenu === "content" && (
             <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-4">
               <h2 className="font-extrabold text-lg text-[#123E46]">
@@ -3789,6 +4090,95 @@ export default function AdminDashboardPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {/* MODAL 6: CREATE PROMO CODE MODAL */}
+      {promoModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
+              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Create Promo Code</h2>
+              <button
+                type="button"
+                onClick={() => setPromoModalOpen(false)}
+                aria-label="Close promo modal"
+                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePromo} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Promo Code *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newPromoCode}
+                  onChange={(e) => setNewPromoCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. MONSOON15"
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono uppercase focus:bg-white focus:border-[#004E47] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Offer Description *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newPromoOffer}
+                  onChange={(e) => setNewPromoOffer(e.target.value)}
+                  placeholder="e.g. 10% off Live Shrimp & Snails"
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Minimum Order Value (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newPromoMinOrder}
+                  onChange={(e) => setNewPromoMinOrder(Number(e.target.value) || 0)}
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPromoModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                >
+                  Publish Promo Code
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Live Toast Notification */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-50 bg-[#123E46] text-white px-5 py-3 rounded-full shadow-xl border border-white/15 flex items-center gap-2 text-xs sm:text-sm font-label font-semibold"
+        >
+          <CheckCircle2 className="w-4 h-4 text-[#B5DED7] shrink-0" />
+          <span>{toastMessage}</span>
         </div>
       )}
     </div>
