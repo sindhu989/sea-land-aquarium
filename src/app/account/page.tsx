@@ -21,12 +21,15 @@ import {
   Plane,
   Home,
   ShoppingCart,
+  Wallet,
+  CreditCard,
+  Copy,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatPaise } from "@/lib/format";
 import type { CustomerOrder, DoaClaim } from "@/types/aquarium";
 
-type AccountTab = "orders" | "doa" | "aquariums" | "wishlists" | "addresses" | "profile";
+type AccountTab = "orders" | "doa" | "aquariums" | "wishlists" | "addresses" | "profile" | "rewards";
 
 export default function AccountPage() {
   const {
@@ -94,11 +97,16 @@ export default function AccountPage() {
   const [profName, setProfName] = useState(profile.name);
   const [profEmail, setProfEmail] = useState(profile.email);
   const [profPhone, setProfPhone] = useState(profile.phone);
+  const [gstin, setGstin] = useState("29ABCDE1234F1Z5");
+  const [subSkipped, setSubSkipped] = useState(false);
+  const [subFrequency, setSubFrequency] = useState("Every 4 weeks");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  const filteredOrders = orders.filter((o) =>
-    orderFilter === "all" ? true : o.status === orderFilter
-  );
+  const filteredOrders = orders.filter((o) => {
+    if (orderFilter === "all") return true;
+    if (orderFilter === "transit") return o.status === "Shipped" || o.status === "In packing" || o.status === "Packed";
+    return o.status === orderFilter;
+  });
 
   const initials = profile.name
     .split(" ")
@@ -152,7 +160,8 @@ export default function AccountPage() {
     { id: "addresses", label: "Saved Addresses", icon: MapPin },
     { id: "aquariums", label: "MyAquariums", icon: Fish },
     { id: "doa", label: "DOA Claims & Returns", icon: ShieldAlert },
-    { id: "profile", label: "Profile & Security", icon: User },
+    { id: "profile", label: "Profile & Payments", icon: User },
+    { id: "rewards", label: "Wallet & Subscriptions", icon: Wallet },
   ];
 
   return (
@@ -208,7 +217,7 @@ export default function AccountPage() {
       <div
         role="tablist"
         aria-label="Account sections"
-        className="flex items-center gap-2 border-b border-[#BEC9C6]/60 pb-4 overflow-x-auto no-scrollbar"
+        className="flex flex-wrap items-center gap-2 border-b border-[#BEC9C6]/60 pb-4"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -220,7 +229,7 @@ export default function AccountPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
                 active
                   ? "bg-[#004E47] text-white shadow-xs"
                   : "text-[#49635F] hover:bg-[#F0F6F5] hover:text-[#123E46]"
@@ -247,20 +256,42 @@ export default function AccountPage() {
                     Live oxygen-bag dispatch milestones, GST invoices &amp; 1-click reorder
                   </p>
                 </div>
-                <select
-                  value={orderFilter}
-                  onChange={(e) => setOrderFilter(e.target.value)}
-                  aria-label="Filter orders by status"
-                  className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3.5 py-2 text-sm font-semibold text-[#123E46]"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="Confirmed">Confirmed</option>
-                  <option value="In packing">In packing</option>
-                  <option value="Shipped">Shipped / In Transit</option>
-                  <option value="Delivered">Delivered</option>
-                  <option value="DOA claimed">DOA claimed</option>
-                  <option value="Cancelled">Cancelled</option>
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {[
+                      { key: "all", label: `All Orders (${orders.length})` },
+                      { key: "transit", label: "In Transit" },
+                      { key: "Delivered", label: "Delivered" },
+                    ].map((pill) => (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        onClick={() => setOrderFilter(pill.key)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                          orderFilter === pill.key
+                            ? "bg-[#C9E6E0] text-[#123E46]"
+                            : "bg-[#F0F6F5] text-[#49635F] hover:text-[#123E46]"
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    ))}
+                  </div>
+                  <select
+                    value={orderFilter}
+                    onChange={(e) => setOrderFilter(e.target.value)}
+                    aria-label="Filter orders by status"
+                    className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-1.5 text-xs font-semibold text-[#123E46]"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="In packing">In packing</option>
+                    <option value="Shipped">Shipped / In Transit</option>
+                    <option value="Delivered">Delivered</option>
+                    <option value="DOA claimed">DOA claimed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
               </div>
 
               {filteredOrders.map((order) => {
@@ -958,73 +989,232 @@ export default function AccountPage() {
 
           {/* TAB: PROFILE & SECURITY */}
           {activeTab === "profile" && (
-            <div className="bg-white rounded-2xl border border-[#BEC9C6] p-6 space-y-6">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  updateProfile({ name: profName, email: profEmail, phone: profPhone });
-                }}
-                className="grid sm:grid-cols-2 gap-4"
-              >
-                <h2 className="sm:col-span-2 font-extrabold text-lg text-[#123E46]">
-                  Profile &amp; Privacy
-                </h2>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    value={profName}
-                    onChange={(e) => setProfName(e.target.value)}
-                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Phone Number</label>
-                  <input
-                    type="text"
-                    value={profPhone}
-                    onChange={(e) => setProfPhone(e.target.value)}
-                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Email</label>
-                  <input
-                    type="email"
-                    value={profEmail}
-                    onChange={(e) => setProfEmail(e.target.value)}
-                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white rounded-2xl border border-[#BEC9C6] p-6 space-y-6">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    updateProfile({ name: profName, email: profEmail, phone: profPhone });
+                  }}
+                  className="grid sm:grid-cols-2 gap-4"
+                >
+                  <h2 className="sm:col-span-2 font-extrabold text-lg text-[#123E46]">
+                    Profile &amp; Security
+                  </h2>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      value={profName}
+                      onChange={(e) => setProfName(e.target.value)}
+                      className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Phone Number</label>
+                    <input
+                      type="text"
+                      value={profPhone}
+                      onChange={(e) => setProfPhone(e.target.value)}
+                      className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Email</label>
+                    <input
+                      type="email"
+                      value={profEmail}
+                      onChange={(e) => setProfEmail(e.target.value)}
+                      className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <button
+                      type="submit"
+                      className="bg-[#004E47] hover:bg-[#17675F] text-white font-bold text-sm px-5 py-2.5 rounded-full cursor-pointer transition"
+                    >
+                      Save Profile Changes
+                    </button>
+                  </div>
+                </form>
+
+                <div className="border-t border-[#E8F1EF] pt-5 flex flex-wrap items-center justify-between gap-3">
                   <button
-                    type="submit"
-                    className="bg-[#004E47] text-white font-bold text-sm px-5 py-2.5 rounded-xl cursor-pointer"
+                    type="button"
+                    onClick={handleDownloadData}
+                    className="inline-flex items-center gap-2 text-sm font-bold bg-[#F0F6F5] hover:bg-[#C9E6E0] text-[#123E46] px-4 py-2.5 rounded-full cursor-pointer"
                   >
-                    Save Profile Changes
+                    <Download className="w-4 h-4 text-[#004E47]" />
+                    Download My Data (DPDP JSON)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-rose-600 hover:bg-rose-50 px-4 py-2.5 rounded-full cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete Account
                   </button>
                 </div>
-              </form>
-
-              <div className="border-t border-[#E8F1EF] pt-5 flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={handleDownloadData}
-                  className="inline-flex items-center gap-2 text-sm font-bold bg-[#F0F6F5] hover:bg-[#C9E6E0] text-[#123E46] px-4 py-2.5 rounded-xl cursor-pointer"
-                >
-                  <Download className="w-4 h-4 text-[#004E47]" />
-                  Download My Data (DPDP JSON)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-rose-600 hover:bg-rose-50 px-4 py-2.5 rounded-xl cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Delete Account
-                </button>
               </div>
+
+              <section className="bg-white rounded-2xl border border-[#BEC9C6] p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="font-extrabold text-lg text-[#123E46] flex items-center gap-2">
+                      <CreditCard className="w-5 h-5 text-[#17675F]" />
+                      Payment Methods &amp; GSTIN
+                    </h2>
+                    <span className="px-3 py-1 rounded-full bg-[#C9E6E0] text-[#123E46] text-xs font-bold whitespace-nowrap">
+                      Razorpay Secured
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F0F6F5]">
+                      <span className="text-sm font-bold text-[#123E46]">UPI: sealand.user@okhdfcbank</span>
+                      <span className="text-xs font-bold text-[#17675F]">Primary P1</span>
+                    </div>
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F0F6F5]">
+                      <span className="text-sm font-semibold text-[#123E46]">HDFC Visa •••• 4821 (Saved Card)</span>
+                      <span className="text-xs text-[#49635F]">NetBanking / Wallets</span>
+                    </div>
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F0F6F5]">
+                      <span className="text-sm font-semibold text-[#123E46]">COD Eligible (Dry Goods Only)</span>
+                      <span className="text-xs font-mono text-[#49635F]">PIN {defaultAddr?.pincode ?? "500033"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[#E8F1EF] flex flex-col gap-2">
+                  <label className="text-xs font-bold text-slate-600">
+                    Business Invoice GSTIN (Optional)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={gstin}
+                      onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                      placeholder="29ABCDE1234F1Z5"
+                      className="flex-1 rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3.5 py-2 text-sm font-mono uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => showToast(`Saved billing GSTIN ${gstin || "removed"}`)}
+                      className="px-4 py-2 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Save GSTIN
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* TAB: WALLET & SUBSCRIPTIONS */}
+          {activeTab === "rewards" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <article className="bg-white rounded-2xl border border-[#BEC9C6] p-6 flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-[#49635F]">Store Wallet Balance</span>
+                  <span className="text-2xl font-extrabold text-[#123E46] font-mono tabular-nums">
+                    ₹420
+                  </span>
+                  <span className="text-xs text-[#49635F]">
+                    Includes DOA store credits &amp; gift cards
+                  </span>
+                </article>
+
+                <article className="bg-white rounded-2xl border border-[#BEC9C6] p-6 flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-[#49635F]">Loyalty Points</span>
+                  <span className="text-2xl font-extrabold text-[#17675F] font-mono tabular-nums">
+                    1,280 pts
+                  </span>
+                  <span className="text-xs text-[#49635F]">
+                    Redeemable at checkout (₹128 value)
+                  </span>
+                </article>
+
+                <article className="bg-white rounded-2xl border border-[#BEC9C6] p-6 flex flex-col gap-2">
+                  <span className="text-xs font-bold text-[#49635F]">Referral Code</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-lg text-[#123E46]">
+                      SEALAND-AQUA20
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText("SEALAND-AQUA20");
+                        showToast("Copied referral code SEALAND-AQUA20");
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#C9E6E0] hover:bg-[#B5DED7] text-[#123E46] text-xs font-bold cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy
+                    </button>
+                  </div>
+                  <span className="text-xs text-[#49635F]">
+                    Give ₹150, get ₹150 on first live order
+                  </span>
+                </article>
+              </div>
+
+              <section className="bg-white rounded-2xl border border-[#BEC9C6] p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-extrabold text-lg text-[#123E46]">
+                      Subscribe &amp; Save (Repeat Orders)
+                    </h2>
+                    <p className="text-xs text-[#49635F]">
+                      Auto-deliver fish food &amp; filter media with 10% member savings.
+                    </p>
+                  </div>
+                  <span className="px-3.5 py-1 rounded-full bg-[#B5DED7] text-[#123E46] text-xs font-bold">
+                    Aquarist Club Active
+                  </span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-[#F0F6F5]">
+                  <div>
+                    <p className="font-bold text-sm text-[#123E46]">
+                      Hikari Micro Pellets (45g) + Activated Carbon Media
+                    </p>
+                    <p className="text-xs text-[#49635F] mt-0.5">
+                      {subFrequency} • Next shipment: {subSkipped ? "15 Jan 2027 (Skipped Dec)" : "18 Dec 2026"} • ₹540/delivery
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubSkipped((prev) => !prev);
+                        showToast(
+                          !subSkipped
+                            ? "Skipped next 18 Dec subscription delivery"
+                            : "Restored 18 Dec subscription delivery"
+                        );
+                      }}
+                      className="px-4 py-2 rounded-full border border-[#BEC9C6] bg-white hover:bg-[#E8F1EF] text-xs font-bold text-[#123E46] cursor-pointer"
+                    >
+                      {subSkipped ? "Restore Next" : "Skip Next"}
+                    </button>
+                    <select
+                      aria-label="Subscription delivery cadence"
+                      value={subFrequency}
+                      onChange={(e) => {
+                        setSubFrequency(e.target.value);
+                        showToast(`Subscription frequency updated to ${e.target.value}`);
+                      }}
+                      className="px-3.5 py-2 rounded-full bg-[#004E47] text-white text-xs font-bold cursor-pointer border-0"
+                    >
+                      <option value="Every 2 weeks">Every 2 weeks</option>
+                      <option value="Every 4 weeks">Every 4 weeks</option>
+                      <option value="Every 8 weeks">Every 8 weeks</option>
+                    </select>
+                  </div>
+                </div>
+              </section>
             </div>
           )}
       </div>
