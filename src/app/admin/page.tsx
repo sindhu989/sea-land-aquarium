@@ -37,6 +37,7 @@ import {
   Users,
   UserPlus,
   Tag,
+  BarChart3,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -65,6 +66,7 @@ type AdminMenu =
   | "inventory"
   | "finance"
   | "marketing"
+  | "analytics"
   | "content"
   | "settings";
 
@@ -82,12 +84,13 @@ const ROLE_ALLOWED_MENUS: Record<StaffRole, AdminMenu[]> = {
     "inventory",
     "finance",
     "marketing",
+    "analytics",
     "content",
     "settings",
   ],
-  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "doa", "inventory", "marketing"],
+  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "doa", "inventory", "marketing", "analytics"],
   Packer: ["dashboard", "orders", "inventory"],
-  "Finance Manager": ["finance", "orders", "doa", "dashboard"],
+  "Finance Manager": ["finance", "orders", "doa", "dashboard", "analytics"],
 };
 
 function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {
@@ -195,6 +198,10 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
   marketing: {
     title: "Marketing & CRM",
     subtitle: "Manage storefront promo codes, hobbyist customer segments, and automated quarantine restock alerts.",
+  },
+  analytics: {
+    title: "Analytics & Reports",
+    subtitle: "Monitor category revenue, quarantine survival rates, and storefront conversion across India.",
   },
   content: {
     title: "Bilingual Content Editor (EN / తెలుగు)",
@@ -393,6 +400,10 @@ export default function AdminDashboardPage() {
   const [newPromoOffer, setNewPromoOffer] = useState("");
   const [newPromoMinOrder, setNewPromoMinOrder] = useState(999);
 
+  // Analytics & Reports state (Stitch Admin Analytics & Reports screen)
+  const [anaTab, setAnaTab] = useState<"sales" | "livestock" | "funnel">("sales");
+  const [anaPeriod, setAnaPeriod] = useState<"7d" | "30d" | "90d">("30d");
+
   const allowedMenus = ROLE_ALLOWED_MENUS[role];
   const currentMenu: AdminMenu = allowedMenus.includes(activeMenu) ? activeMenu : allowedMenus[0];
 
@@ -496,6 +507,56 @@ export default function AdminDashboardPage() {
     );
     addAudit(`${nextActive ? "Enabled" : "Disabled"} automated trigger "${target.title}"`);
     showToast(`${target.title} ${nextActive ? "enabled" : "disabled"}`);
+  };
+
+  const ANALYTICS_PERIOD_DATA = {
+    "7d": {
+      rev: "₹1,28,450",
+      conv: "3.65%",
+      aov: "₹2,520",
+      cats: [
+        { name: "Livestock & Shrimp", amount: 52400, pct: 84 },
+        { name: "Tanks & Filters", amount: 44800, pct: 68 },
+        { name: "Aquatic Plants", amount: 19250, pct: 34 },
+        { name: "Fish Food & Care", amount: 12000, pct: 22 },
+      ],
+    },
+    "30d": {
+      rev: "₹4,86,420",
+      conv: "3.42%",
+      aov: "₹2,410",
+      cats: [
+        { name: "Livestock & Shrimp", amount: 192400, pct: 84 },
+        { name: "Tanks & Filters", amount: 173000, pct: 75 },
+        { name: "Aquatic Plants", amount: 72520, pct: 34 },
+        { name: "Fish Food & Care", amount: 48500, pct: 25 },
+      ],
+    },
+    "90d": {
+      rev: "₹14,12,900",
+      conv: "3.28%",
+      aov: "₹2,380",
+      cats: [
+        { name: "Livestock & Shrimp", amount: 564000, pct: 85 },
+        { name: "Tanks & Filters", amount: 498200, pct: 75 },
+        { name: "Aquatic Plants", amount: 210700, pct: 35 },
+        { name: "Fish Food & Care", amount: 140000, pct: 24 },
+      ],
+    },
+  } as const;
+
+  const ANALYTICS_TOP_SKUS = [
+    { name: "Planted Nano Starter Kit", cat: "Starter Kits", units: 42, rev: 159180, margin: "31%" },
+    { name: "Neon Tetra School (Pack of 6)", cat: "Freshwater Fish", units: 96, rev: 91200, margin: "44%" },
+    { name: "BioFlow Canister Filter 800L/h", cat: "Filters & Pumps", units: 21, rev: 94479, margin: "28%" },
+    { name: "Fire Red Cherry Shrimp (5-Pack)", cat: "Shrimp & Snails", units: 58, rev: 69020, margin: "46%" },
+  ];
+
+  const activePeriodStats = ANALYTICS_PERIOD_DATA[anaPeriod];
+
+  const handleScheduleDigest = () => {
+    addAudit("Scheduled Weekly Monday 9:00 AM analytics digest for owner@sealand.in");
+    showToast("Weekly Monday 9:00 AM digest scheduled for owner@sealand.in");
   };
 
   // KPI metrics
@@ -973,6 +1034,7 @@ export default function AdminDashboardPage() {
     { id: "inventory", label: "Inventory & Suppliers", icon: Boxes, badge: lowStockVariants.length },
     { id: "finance", label: "GST & Financials", icon: IndianRupee, badge: pendingGstCount },
     { id: "marketing", label: "Marketing & CRM", icon: Tag, badge: promoCodes.filter((p) => p.active).length },
+    { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
     { id: "content", label: "Content (EN/TE)", icon: FileEdit },
     { id: "settings", label: "Staff & Permissions", icon: Users, badge: staffMembers.filter((s) => s.active).length },
   ];
@@ -1208,7 +1270,16 @@ export default function AdminDashboardPage() {
               <span className="hidden sm:inline">Upload Image</span>
             </button>
 
-            {currentMenu === "marketing" && allowedMenus.includes("marketing") ? (
+            {currentMenu === "analytics" && allowedMenus.includes("analytics") ? (
+              <button
+                type="button"
+                onClick={handleScheduleDigest}
+                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
+              >
+                <Bell className="w-4 h-4" />
+                <span>Schedule Weekly Digest</span>
+              </button>
+            ) : currentMenu === "marketing" && allowedMenus.includes("marketing") ? (
               <button
                 type="button"
                 onClick={() => setPromoModalOpen(true)}
@@ -3106,6 +3177,260 @@ export default function AdminDashboardPage() {
                       </button>
                     </article>
                   ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* VIEW 9C: ANALYTICS & REPORTS (Stitch Sales, Livestock Health & Funnel) */}
+          {currentMenu === "analytics" && (
+            <div className="space-y-6">
+              {/* Analytics KPI Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Period Revenue</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      {activePeriodStats.rev}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                    <BarChart3 className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Store Conversion</p>
+                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                      {activePeriodStats.conv}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Quarantine Survival</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      97.8%
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                    <Fish className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Avg Order Value</p>
+                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
+                      {activePeriodStats.aov}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                    <IndianRupee className="w-5 h-5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Analytics Sub-Navigation Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "sales", label: "Sales & Revenue" },
+                      { id: "livestock", label: "Livestock & DOA Health" },
+                      { id: "funnel", label: "Customer Funnel" },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setAnaTab(t.id)}
+                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                        anaTab === t.id
+                          ? "bg-[#123E46] text-white"
+                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportCsv(
+                      `analytics-${anaPeriod}.csv`,
+                      ["Category", "Revenue (INR)", "Share (%)"],
+                      activePeriodStats.cats.map((c) => [c.name, c.amount, c.pct])
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Report CSV
+                </button>
+              </div>
+
+              {/* SUB-TAB 1: SALES & REVENUE */}
+              {anaTab === "sales" && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">Revenue by Category</h2>
+                    <div className="flex items-center gap-1.5">
+                      {(
+                        [
+                          { id: "7d", label: "7 Days" },
+                          { id: "30d", label: "30 Days" },
+                          { id: "90d", label: "Quarter" },
+                        ] as const
+                      ).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setAnaPeriod(p.id)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${
+                            anaPeriod === p.id
+                              ? "bg-[#004E47] text-white"
+                              : "bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#F0F6F5]"
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
+                    {activePeriodStats.cats.map((c) => (
+                      <div key={c.name} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                          <span className="text-[#191C1C]">{c.name}</span>
+                          <span className="font-mono font-bold text-[#123E46] tabular-nums">
+                            ₹{c.amount.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                        <div className="w-full h-3 rounded-full bg-[#F0F6F5] overflow-hidden">
+                          <div
+                            className="h-full bg-[#17675F] rounded-full transition-all duration-300"
+                            style={{ width: `${c.pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Top Performing SKU</th>
+                          <th className="py-3 px-4">Category</th>
+                          <th className="py-3 px-4">Units Sold</th>
+                          <th className="py-3 px-4">Gross Revenue</th>
+                          <th className="py-3 px-4">Margin</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {ANALYTICS_TOP_SKUS.map((sku) => (
+                          <tr key={sku.name} className="hover:bg-[#F7FBFA]">
+                            <td className="py-3 px-4 font-semibold text-[#191C1C]">{sku.name}</td>
+                            <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{sku.cat}</td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">{sku.units}</td>
+                            <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#123E46]">
+                              ₹{sku.rev.toLocaleString("en-IN")}
+                            </td>
+                            <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#17675F]">
+                              {sku.margin}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 2: LIVESTOCK & DOA HEALTH */}
+              {anaTab === "livestock" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      Livestock Survival &amp; DOA Rate
+                    </h2>
+                    <span className="text-xs text-[#3F4947]">14-Day Quarantine &amp; Transit Telemetry</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Quarantine Zone</th>
+                          <th className="py-3 px-4">Batches Cleared</th>
+                          <th className="py-3 px-4">14-Day Survival</th>
+                          <th className="py-3 px-4">Transit DOA Rate</th>
+                          <th className="py-3 px-4">Health Grade</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {[
+                          { zone: "Freshwater Community (FW-Bay 01–04)", cleared: 18, survival: "98.4%", doa: "0.6%", grade: "Optimal" },
+                          { zone: "Marine Reef & Clowns (SW-Bay 01–02)", cleared: 9, survival: "96.2%", doa: "1.1%", grade: "Healthy" },
+                          { zone: "Dwarf Shrimp & Snails (INV-Bay 01–02)", cleared: 14, survival: "98.9%", doa: "0.4%", grade: "Optimal" },
+                        ].map((row) => (
+                          <tr key={row.zone} className="hover:bg-[#F7FBFA]">
+                            <td className="py-3 px-4 font-semibold text-[#191C1C]">{row.zone}</td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">{row.cleared}</td>
+                            <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#17675F]">
+                              {row.survival}
+                            </td>
+                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">{row.doa}</td>
+                            <td className="py-3 px-4">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-xs font-semibold whitespace-nowrap">
+                                {row.grade}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 3: CUSTOMER CONVERSION FUNNEL */}
+              {anaTab === "funnel" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      Storefront Conversion Funnel
+                    </h2>
+                    <span className="text-xs text-[#3F4947]">Last 30 Days • Desktop &amp; Mobile</span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {[
+                      { label: "Storefront Sessions", val: "14,280 (100%)", pct: 100, color: "bg-[#123E46]" },
+                      { label: "Product Detail Views", val: "6,426 (45.0%)", pct: 45, color: "bg-[#17675F]" },
+                      { label: "Added to Cart", val: "1,490 (10.4%)", pct: 18, color: "bg-[#004E47]" },
+                      { label: "Completed Orders", val: "488 (3.42%)", pct: 9, color: "bg-[#17675F]" },
+                    ].map((step) => (
+                      <div key={step.label} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                          <span className="text-[#191C1C]">{step.label}</span>
+                          <span className="font-mono font-bold text-[#123E46] tabular-nums">
+                            {step.val}
+                          </span>
+                        </div>
+                        <div className="w-full h-3 rounded-full bg-[#F0F6F5] overflow-hidden">
+                          <div className={`h-full rounded-full ${step.color}`} style={{ width: `${step.pct}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
