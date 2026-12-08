@@ -56,6 +56,7 @@ export function Footer() {
               <li><Link href="/help" className="hover:text-white transition">Live Aquarist Chat &amp; Tickets</Link></li>
               <li><Link href="/help?tab=notifications" className="hover:text-white transition">Notification Centre &amp; Alerts</Link></li>
               <li><Link href="/account" className="hover:text-white transition">My Orders, DOA &amp; MyAquariums</Link></li>
+              <li><Link href="/login" className="hover:text-white transition">Customer &amp; Staff Login</Link></li>
               <li>support@sealandaquarium.in</li>
               <li><Link href="/admin" className="hover:text-white font-semibold underline">Admin Portal →</Link></li>
             </ul>

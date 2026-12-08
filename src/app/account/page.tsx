@@ -182,7 +182,7 @@ export default function AccountPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <div className="bg-white px-5 py-3 rounded-xl border border-[#BEC9C6]/70 text-center min-w-[100px] shadow-xs">
             <span className="block text-2xl font-extrabold text-[#123E46] font-mono">
               {orders.length}
@@ -195,6 +195,12 @@ export default function AccountPage() {
             </span>
             <span className="text-xs font-medium text-[#49635F]">Wishlist</span>
           </div>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#123E46] text-white text-xs font-bold px-4 py-2.5 rounded-full transition shadow-xs"
+          >
+            Sign In / Permissions
+          </Link>
         </div>
       </div>
 

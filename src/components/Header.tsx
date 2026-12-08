@@ -115,7 +115,13 @@ export function Header() {
           <p className="font-label font-semibold text-white truncate">
             Free Oxygen-Packed Live Delivery Across India on Orders Above ₹1,499 • 100% Live Arrival Guarantee
           </p>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-4 shrink-0">
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex items-center gap-1 text-white/95 hover:text-aqua transition font-label font-semibold"
+            >
+              <span>Sign In</span>
+            </Link>
             <Link
               href="/admin"
               className="hidden sm:inline-flex items-center gap-1 text-aqua hover:text-white transition font-label font-semibold"
@@ -469,6 +475,7 @@ export function Header() {
                 { href: "/help", label: "Support Chat & Help" },
                 { href: "/help?tab=notifications", label: "Notifications (3)" },
                 { href: "/account", label: ui("navAccount") },
+                { href: "/login", label: "Sign In & Permissions" },
                 { href: "/cart", label: ui("navCart") },
                 { href: "/admin", label: ui("navAdmin") },
               ].map((item) => (
