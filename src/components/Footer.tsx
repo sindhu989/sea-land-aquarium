@@ -41,10 +41,10 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col gap-2.5">
-            <h3 className="font-title font-semibold text-base text-white">Equipment &amp; Care</h3>
+            <h3 className="font-title font-semibold text-base text-white">Tools &amp; Care</h3>
             <ul className="flex flex-col gap-1.5 font-body text-sm text-aqua">
-              <li><Link href="/shop?category=filters-pumps" className="hover:text-white transition">Filters &amp; Pumps</Link></li>
-              <li><Link href="/shop?category=lighting" className="hover:text-white transition">Aquarium Lighting</Link></li>
+              <li><Link href="/tank-builder" className="hover:text-white transition">Custom Tank Builder</Link></li>
+              <li><Link href="/disease-identifier" className="hover:text-white transition">Fish Disease Identifier</Link></li>
               <li><Link href="/learn" className="hover:text-white transition">Beginner Guides</Link></li>
               <li><Link href="/calculators" className="hover:text-white transition">Tank &amp; Stocking Calculators</Link></li>
             </ul>
@@ -53,7 +53,8 @@ export function Footer() {
           <div className="flex flex-col gap-2.5">
             <h3 className="font-title font-semibold text-base text-white">Customer Support</h3>
             <ul className="flex flex-col gap-1.5 font-body text-sm text-aqua">
-              <li><Link href="/help" className="hover:text-white transition">Live Arrival Guarantee &amp; Packing</Link></li>
+              <li><Link href="/help" className="hover:text-white transition">Live Aquarist Chat &amp; Tickets</Link></li>
+              <li><Link href="/help?tab=notifications" className="hover:text-white transition">Notification Centre &amp; Alerts</Link></li>
               <li><Link href="/account" className="hover:text-white transition">My Orders, DOA &amp; MyAquariums</Link></li>
               <li>support@sealandaquarium.in</li>
               <li><Link href="/admin" className="hover:text-white font-semibold underline">Admin Portal →</Link></li>

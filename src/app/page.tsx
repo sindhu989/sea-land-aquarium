@@ -435,36 +435,53 @@ export default function HomePage() {
             {
               icon: ShieldCheck,
               title: "100% Live Arrival",
-              desc: "Pure-oxygen double bagging and insulated thermal boxes protect every fish and plant in transit.",
+              desc: "Pure-oxygen double bagging, live aquarist chat support, and 2-hour DOA claim protection.",
+              href: "/help",
+              cta: "Support Chat & Help",
             },
             {
               icon: Stethoscope,
               title: "14-Day Quarantine",
-              desc: "All freshwater and marine livestock undergo daily vat health screening before manager approval.",
+              desc: "Strict vat screening plus an instant symptom-to-treatment Fish Disease Identifier.",
+              href: "/disease-identifier",
+              cta: "Open Disease Identifier",
             },
             {
               icon: Headset,
               title: "Aquarist Guidance",
               desc: "Get detailed care guides, tank volume calculators, and tank-size cart warnings.",
+              href: "/calculators",
+              cta: "Tank Calculators & Guides",
             },
             {
               icon: Truck,
-              title: "Express Pan-India",
-              desc: "Fast dispatch with 2-hour unboxing DOA claim coverage and transparent GST invoices.",
+              title: "Custom 1-Click Kits",
+              desc: "Build a matched tank, filter, light & livestock kit with 12% bundle savings.",
+              href: "/tank-builder",
+              cta: "Launch Tank Builder",
             },
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <article
+              <Link
                 key={item.title}
-                className="bg-white border border-light-outline-variant rounded-xl p-6 flex flex-col gap-3"
+                href={item.href}
+                className="group bg-white border border-light-outline-variant hover:border-sea-green rounded-xl p-6 flex flex-col justify-between gap-4 transition-all hover:-translate-y-0.5 hover:shadow-sm"
               >
-                <span className="inline-flex items-center justify-center w-11 h-11 rounded-[10px] bg-light-secondary-container text-deep-ocean">
-                  <Icon className="w-5 h-5" />
+                <div className="flex flex-col gap-3">
+                  <span className="inline-flex items-center justify-center w-11 h-11 rounded-[10px] bg-light-secondary-container text-deep-ocean">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <h3 className="font-title font-semibold text-lg text-light-on-surface group-hover:text-light-primary transition-colors">
+                    {item.title}
+                  </h3>
+                  <p className="font-body text-sm text-light-on-surface-variant leading-relaxed">{item.desc}</p>
+                </div>
+                <span className="inline-flex items-center gap-1 font-label text-xs font-semibold text-light-primary group-hover:underline">
+                  <span>{item.cta}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </span>
-                <h3 className="font-title font-semibold text-lg text-light-on-surface">{item.title}</h3>
-                <p className="font-body text-sm text-light-on-surface-variant leading-relaxed">{item.desc}</p>
-              </article>
+              </Link>
             );
           })}
         </div>

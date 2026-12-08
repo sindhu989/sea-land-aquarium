@@ -19,6 +19,7 @@ import {
   Trash2,
   CheckCircle2,
   AlertTriangle,
+  Bell,
 } from "lucide-react";
 import { ui } from "@/data/i18n";
 import { formatPaise, getUpgradeTankPlan } from "@/lib/format";
@@ -268,6 +269,18 @@ export function Header() {
               </button>
 
               <Link
+                href="/help?tab=notifications"
+                aria-label="Notifications and Support Alerts"
+                title="Notification Centre & Live Chat"
+                className="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-secondary-container transition-colors"
+              >
+                <Bell className="w-4 h-4 text-sea-green" />
+                <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-light-primary text-white font-mono text-[10px] font-bold flex items-center justify-center">
+                  3
+                </span>
+              </Link>
+
+              <Link
                 href="/account"
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-secondary-container font-label text-sm font-semibold transition-colors"
               >
@@ -406,9 +419,9 @@ export function Header() {
               <li><Link href="/shop?category=filters-pumps" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">Filters &amp; Equipment</Link></li>
               <li><Link href="/tank-builder" className={`font-label font-semibold transition-colors ${pathname === "/tank-builder" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>Tank Builder</Link></li>
               <li><Link href="/disease-identifier" className={`font-label font-semibold transition-colors ${pathname === "/disease-identifier" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>Disease ID</Link></li>
-              <li><Link href="/learn" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navLearn")}</Link></li>
-              <li><Link href="/calculators" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navCalculators")}</Link></li>
-              <li><Link href="/help" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navHelp")}</Link></li>
+              <li><Link href="/learn" className={`font-label font-semibold transition-colors ${pathname === "/learn" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>{ui("navLearn")}</Link></li>
+              <li><Link href="/calculators" className={`font-label font-semibold transition-colors ${pathname === "/calculators" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>{ui("navCalculators")}</Link></li>
+              <li><Link href="/help" className={`font-label font-semibold transition-colors ${pathname === "/help" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>Support &amp; Help</Link></li>
             </ul>
 
             <Link
@@ -453,7 +466,8 @@ export function Header() {
                 { href: "/disease-identifier", label: "Disease Identifier" },
                 { href: "/learn", label: ui("navLearn") },
                 { href: "/calculators", label: ui("navCalculators") },
-                { href: "/help", label: ui("navHelp") },
+                { href: "/help", label: "Support Chat & Help" },
+                { href: "/help?tab=notifications", label: "Notifications (3)" },
                 { href: "/account", label: ui("navAccount") },
                 { href: "/cart", label: ui("navCart") },
                 { href: "/admin", label: ui("navAdmin") },

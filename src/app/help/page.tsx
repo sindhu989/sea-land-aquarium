@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ShieldCheck,
   PackageCheck,
@@ -39,10 +40,10 @@ interface AlertItem {
   unread: boolean;
 }
 
-export default function HelpPage() {
+function HelpPageInner({ initialTab }: { initialTab: HelpTab }) {
   const { profile, orders, myAquariums, showToast } = useStore();
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [activeTab, setActiveTab] = useState<HelpTab>("chat");
+  const [activeTab, setActiveTab] = useState<HelpTab>(initialTab);
 
   const firstName = profile.name.split(" ")[0] || "Aquarist";
   const latestTank = myAquariums[0]?.name ?? "Community Tank";
@@ -515,5 +516,19 @@ export default function HelpPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+function HelpPageWithQuery() {
+  const sp = useSearchParams();
+  const tabParam: HelpTab = sp.get("tab") === "notifications" ? "notifications" : "chat";
+  return <HelpPageInner key={tabParam} initialTab={tabParam} />;
+}
+
+export default function HelpPage() {
+  return (
+    <Suspense fallback={<div className="max-w-7xl mx-auto px-4 py-12 text-sm text-[#3F4947]">Loading Support &amp; Help Desk...</div>}>
+      <HelpPageWithQuery />
+    </Suspense>
   );
 }
