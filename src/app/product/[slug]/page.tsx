@@ -45,6 +45,9 @@ export default function ProductDetailPage({
   const [showVideoPreview, setShowVideoPreview] = useState(false);
   const [qty, setQty] = useState(1);
   const [activeTab, setActiveTab] = useState<DetailTab>("care");
+  const [excludedBundleIds, setExcludedBundleIds] = useState<string[]>([]);
+  const [selectedCompatKey, setSelectedCompatKey] = useState("");
+  const [priceAlertActive, setPriceAlertActive] = useState(false);
 
   const [extraReviews, setExtraReviews] = useState<NonNullable<typeof product>["reviews"]>([]);
   const [newReviewTitle, setNewReviewTitle] = useState("");
@@ -72,6 +75,43 @@ export default function ProductDetailPage({
     ...otherProducts.filter((p) => companionCategories.has(p.category)),
     ...otherProducts.filter((p) => !companionCategories.has(p.category)),
   ].slice(0, 4);
+
+  const bundleItems = [
+    { product, variant },
+    ...companionProducts
+      .slice(0, 2)
+      .filter((cp) => cp.variants[0] && cp.variants[0].stock > 0)
+      .map((cp) => ({ product: cp, variant: cp.variants[0] })),
+  ];
+  const checkedBundleItems = bundleItems.filter((b) => !excludedBundleIds.includes(b.product.id));
+  const bundleTotalPaise = checkedBundleItems.reduce((sum, b) => sum + b.variant.pricePaise, 0);
+
+  const compatOptions = product.species
+    ? [
+        ...product.species.compatibleWith.map((name) => ({
+          key: `ok-${name}`,
+          label: `${name} (Compatible)`,
+          ok: true,
+          badge: "Compatible",
+          note: `${name} shares compatible water parameters and temperament with ${tText(product.name, lang)} (${product.species?.tempRange}, pH ${product.species?.pHRange}).`,
+        })),
+        ...product.species.cautionWith.map((name) => ({
+          key: `caution-${name}`,
+          label: `${name} (Monitor)`,
+          ok: false,
+          badge: "Use Caution",
+          note: `Keep ${name} under observation — provide plenty of plant cover and at least a ${product.species?.minTankLitres}L tank.`,
+        })),
+        ...product.species.incompatibleWith.map((name) => ({
+          key: `bad-${name}`,
+          label: `${name} (Conflict Risk)`,
+          ok: false,
+          badge: "Incompatible",
+          note: `Do not house ${name} together with ${tText(product.name, lang)} due to aggression, fin nipping, or water parameter mismatch.`,
+        })),
+      ]
+    : [];
+  const activeCompat = compatOptions.find((o) => o.key === selectedCompatKey) ?? compatOptions[0] ?? null;
 
   const handleReviewSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -639,6 +679,140 @@ export default function ProductDetailPage({
               </form>
             </div>
           )}
+        </div>
+      </section>
+
+      {/* P2: Frequently Bought Together & Tank Compatibility Checker */}
+      <section className="max-w-7xl mx-auto px-4 lg:px-6 pt-12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          {/* Frequently Bought Together */}
+          <article className="bg-white border border-[#BEC9C6] rounded-xl p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-headline font-semibold text-xl text-[#191C1C]">
+                  Frequently Bought Together
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] font-label text-xs font-semibold whitespace-nowrap">
+                  Starter Pairing
+                </span>
+              </div>
+              <div className="space-y-2">
+                {bundleItems.map(({ product: bp, variant: bv }) => {
+                  const checked = !excludedBundleIds.includes(bp.id);
+                  return (
+                    <label
+                      key={bp.id}
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-[#F0F6F5] cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setExcludedBundleIds((prev) =>
+                              prev.includes(bp.id) ? prev.filter((id) => id !== bp.id) : [...prev, bp.id]
+                            )
+                          }
+                          className="rounded border-[#6F7977] accent-[#004E47]"
+                        />
+                        <span className="font-body text-sm text-[#191C1C] truncate">
+                          {tText(bp.name, lang)}
+                        </span>
+                      </span>
+                      <span className="font-mono text-xs font-semibold text-[#123E46] shrink-0 tabular-nums">
+                        {formatPaise(bv.pricePaise)}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 pt-3 border-t border-[#E8F1EF]">
+              <div className="flex flex-col">
+                <span className="font-label text-xs text-[#3F4947]">Bundle Total</span>
+                <span className="font-mono font-bold text-xl text-[#123E46] tabular-nums">
+                  {formatPaise(bundleTotalPaise)}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={checkedBundleItems.length === 0}
+                onClick={() => {
+                  checkedBundleItems.forEach((b) => addToCart(b.product.id, b.variant.id, 1));
+                  showToast(`Added ${checkedBundleItems.length} bundle items to cart`);
+                }}
+                className="px-5 py-2.5 rounded-full bg-[#004E47] hover:bg-[#17675F] disabled:bg-[#D5E5E2] text-white font-label text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Add Bundle to Cart ({checkedBundleItems.length})
+              </button>
+            </div>
+          </article>
+
+          {/* Tank Compatibility Checker & Price Drop Alert */}
+          <article className="bg-white border border-[#BEC9C6] rounded-xl p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-headline font-semibold text-xl text-[#191C1C]">
+                  {product.species ? "Tank Compatibility Checker" : "Restock & Price Drop Alerts"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !priceAlertActive;
+                    setPriceAlertActive(next);
+                    showToast(next ? "We will notify you on price drops" : "Price drop alert turned off");
+                  }}
+                  className={`px-3 py-1 rounded-full border font-label text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    priceAlertActive
+                      ? "bg-[#123E46] text-white border-[#123E46]"
+                      : "border-[#BEC9C6] bg-[#F0F6F5] hover:bg-[#C9E6E0] text-[#191C1C]"
+                  }`}
+                >
+                  {priceAlertActive ? "Price Drop Alert Active" : "Alert on Price Drop"}
+                </button>
+              </div>
+
+              {activeCompat ? (
+                <>
+                  <label className="block space-y-1.5">
+                    <span className="font-label text-xs font-semibold text-[#3F4947]">
+                      Select existing tankmate to check
+                    </span>
+                    <select
+                      value={activeCompat.key}
+                      onChange={(e) => setSelectedCompatKey(e.target.value)}
+                      className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm text-[#191C1C] focus:border-[#004E47] focus:outline-none"
+                    >
+                      {compatOptions.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div
+                    role="status"
+                    className={`p-4 rounded-lg space-y-1 ${
+                      activeCompat.ok
+                        ? "bg-[#C9E6E0] text-[#123E46]"
+                        : "bg-[#FFDBCF] text-[#52220F]"
+                    }`}
+                  >
+                    <span className="font-label text-sm font-bold block">{activeCompat.badge}</span>
+                    <p className="font-body text-xs leading-relaxed">{activeCompat.note}</p>
+                  </div>
+                </>
+              ) : (
+                <div className="p-4 rounded-lg bg-[#E8F1EF] text-[#123E46] space-y-1.5">
+                  <span className="font-label text-sm font-bold block">Freshwater &amp; Planted Tank Ready</span>
+                  <p className="font-body text-xs leading-relaxed">
+                    Pair this item with live livestock from our quarantined batches. Add your tanks in MyAquariums for automated compatibility checks in cart.
+                  </p>
+                </div>
+              )}
+            </div>
+          </article>
         </div>
       </section>
 
