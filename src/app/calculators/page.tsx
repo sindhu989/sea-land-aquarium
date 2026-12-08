@@ -43,16 +43,36 @@ export default function CalculatorsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-      <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-[#004E47] inline-flex items-center gap-1">
-          <Calculator className="w-3.5 h-3.5" /> Interactive Aquarium Tools
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#123E46] mt-1">
-          Aquarium Volume, Stocking, Heater &amp; Filter Calculators
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Verify exact tank capacity and hardware sizing before buying livestock or equipment.
-        </p>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C9E6E0] text-[#123E46] font-label text-xs font-semibold">
+            <Calculator className="w-3.5 h-3.5" /> Interactive Aquarium Tools
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#123E46] mt-2">
+            Aquarium Volume, Stocking, Heater &amp; Filter Calculators
+          </h1>
+          <p className="text-sm text-[#3F4947] mt-1">
+            Verify exact tank capacity and hardware sizing before buying livestock or equipment.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/learn"
+            className="px-4 py-2 rounded-full bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#C9E6E0] text-xs font-semibold"
+          >
+            Beginner Guides
+          </Link>
+          <span className="px-4 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold">
+            Tank Calculators
+          </span>
+          <Link
+            href="/help"
+            className="px-4 py-2 rounded-full bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#C9E6E0] text-xs font-semibold"
+          >
+            DOA &amp; Help
+          </Link>
+        </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">

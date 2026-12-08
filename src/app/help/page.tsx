@@ -13,17 +13,37 @@ export default function HelpPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-12">
-      <div className="rounded-3xl ocean-waves-bg text-white p-8 sm:p-10">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/15 text-[#B5DED7] px-3 py-1 rounded-full mb-3">
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          Live-Arrival Guarantee &amp; Customer Support
-        </span>
-        <h1 className="text-2xl sm:text-4xl font-extrabold">
-          How We Pack Live Fish, FAQ &amp; Store Policies
-        </h1>
-        <p className="text-slate-200 text-sm sm:text-base mt-2 max-w-2xl">
-          Every fish &amp; coral batch leaves our shop fasted, oxygen-sealed, and insulated — backed by our 2-hour DOA protection window.
-        </p>
+      <div className="rounded-3xl ocean-waves-bg text-white p-8 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/15 text-[#B5DED7] px-3 py-1 rounded-full mb-3">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            Live-Arrival Guarantee &amp; Customer Support
+          </span>
+          <h1 className="text-2xl sm:text-4xl font-extrabold">
+            How We Pack Live Fish, FAQ &amp; Store Policies
+          </h1>
+          <p className="text-slate-200 text-sm sm:text-base mt-2 max-w-2xl">
+            Every fish &amp; coral batch leaves our shop fasted, oxygen-sealed, and insulated — backed by our 2-hour DOA protection window.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/learn"
+            className="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold"
+          >
+            Beginner Guides
+          </Link>
+          <Link
+            href="/calculators"
+            className="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold"
+          >
+            Tank Calculators
+          </Link>
+          <span className="px-4 py-2 rounded-full bg-[#B5DED7] text-[#123E46] text-xs font-bold">
+            Help &amp; Policies
+          </span>
+        </div>
       </div>
 
       {/* How We Pack Live Fish */}

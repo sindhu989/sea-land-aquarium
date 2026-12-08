@@ -79,23 +79,46 @@ export const BEGINNER_GUIDES: BeginnerGuide[] = [
   },
   {
     id: "guide-feeding",
-    slug: "feeding-and-water-changes",
-    readMinutes: 4,
-    level: "Beginner",
+    slug: "smart-feeding-routine",
+    readMinutes: 3,
+    level: "Daily Care",
     title: {
-      en: "Feeding Discipline & Weekly 25% Water Changes",
-      te: "సరైన ఆహారం & వారానికి 25% నీటి మార్పు",
+      en: "Smart Feeding Routine & Fasting Days",
+      te: "సరైన ఆహార నియమాలు & ఉపవాస దినం",
     },
     summary: {
-      en: "Why overfeeding causes cloudy water and how a simple weekly siphon routine keeps fish thriving.",
-      te: "అధిక ఆహారం ఎందుకు నీటిని పాడుచేస్తుందో మరియు వారానికొకసారి నీరు మార్చే విధానం.",
+      en: "Portion control, avoiding cloudy water, and balancing micro-pellets with sinking wafers.",
+      te: "అధిక ఆహారం వల్ల నీరు కలుషితం కాకుండా సరైన మోతాదులో చేపలకు ఆహారం వేసే విధానం.",
     },
     sections: [
       {
         heading: { en: "The 2-Minute Rule", te: "2-నిమిషాల నియమం" },
         body: {
-          en: "Feed only what your fish finish in 2 minutes. Skip feeding one day per week, and replace 25% of tank water weekly with dechlorinated, temperature-matched water.",
-          te: "చేపలు 2 నిమిషాల్లో తినగలిగినంత మాత్రమే ఆహారం వేయండి. వారానికి 25% నీటిని డీక్లోరినేటెడ్ నీటితో మార్చండి.",
+          en: "Feed only what your fish finish in 90 seconds to 2 minutes once or twice daily. Skip feeding one day per week to keep digestion healthy and prevent ammonia spikes.",
+          te: "చేపలు 2 నిమిషాల్లో తినగలిగినంత మాత్రమే ఆహారం వేయండి. వారానికి ఒక రోజు ఆహారం నిలిపివేయడం ఆరోగ్యానికి మంచిది.",
+        },
+      },
+    ],
+  },
+  {
+    id: "guide-water-changes",
+    slug: "weekly-water-changes",
+    readMinutes: 4,
+    level: "Maintenance",
+    title: {
+      en: "Weekly Water Changes & Filter Maintenance",
+      te: "వారానికొకసారి 25% నీటి మార్పు & ఫిల్టర్ శుభ్రత",
+    },
+    summary: {
+      en: "25% weekly siphoning and rinsing biological sponges only in removed tank water.",
+      te: "వారానికి 25% నీరు మార్చడం మరియు పాత ట్యాంక్ నీటితోనే ఫిల్టర్ స్పాంజ్ కడగడం.",
+    },
+    sections: [
+      {
+        heading: { en: "Safe 25% Siphon Protocol", te: "25% నీటి మార్పు విధానం" },
+        body: {
+          en: "Replace 25% of tank water weekly with dechlorinated, temperature-matched water. Always rinse filter sponges in a bucket of old tank water—never under chlorinated tap water.",
+          te: "వారానికి 25% నీటిని డీక్లోరినేటెడ్ నీటితో మార్చండి. ఫిల్టర్ స్పాంజ్‌ను ఎప్పుడూ ట్యాప్ నీటితో కడగకండి.",
         },
       },
     ],

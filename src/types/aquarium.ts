@@ -273,7 +273,7 @@ export interface BeginnerGuide {
   id: string;
   slug: string;
   readMinutes: number;
-  level: "Beginner" | "Essential" | "Health";
+  level: "Beginner" | "Essential" | "Health" | "Daily Care" | "Maintenance";
   title: BilingualText;
   summary: BilingualText;
   sections: {
