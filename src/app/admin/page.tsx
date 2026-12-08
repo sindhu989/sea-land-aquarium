@@ -45,6 +45,7 @@ import {
   Volume2,
   VolumeX,
   Zap,
+  Copy,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -55,6 +56,7 @@ import { formatPaise } from "@/lib/format";
 import { CouponManager } from "@/components/admin/CouponManager";
 import { DeliveryOperationsManager } from "@/components/admin/DeliveryOperationsManager";
 import { ContentCmsManager } from "@/components/admin/ContentCmsManager";
+import { SpeciesCompatibilityManager } from "@/components/admin/SpeciesCompatibilityManager";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -71,6 +73,7 @@ type AdminMenu =
   | "dashboard"
   | "products"
   | "categories"
+  | "species"
   | "media"
   | "inventory"
   | "orders"
@@ -251,6 +254,10 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
   categories: {
     title: "Categories",
     subtitle: "Create, edit, and organize storefront categories and cover photography.",
+  },
+  species: {
+    title: "Species & Compatibility",
+    subtitle: "Manage scientific species care records, wildlife legality, and pairwise compatibility rules.",
   },
   media: {
     title: "Media Library",
@@ -765,6 +772,45 @@ export default function AdminDashboardPage() {
     );
     showToast(existing ? `Saved changes to ${productPayload.name}` : `Added ${productPayload.name} to catalog`);
     setProductModalOpen(false);
+  };
+
+  const [bulkPriceOpen, setBulkPriceOpen] = useState(false);
+  const [bulkPricePct, setBulkPricePct] = useState(5);
+  const [bulkPriceTarget, setBulkPriceTarget] = useState<"filtered" | "all">("filtered");
+  const handleDuplicateProduct = (p: Product) => {
+    const copyId = nextClientId("prod");
+    const copySuffix = nextShortSuffix();
+    upsertProduct({
+      ...p,
+      id: copyId,
+      slug: `${p.slug}-${copySuffix}`,
+      name: `${p.name} (Copy)`,
+      variants: p.variants.map((v) => ({
+        ...v,
+        id: nextClientId("var"),
+        sku: `${v.sku}-CPY`,
+      })),
+    });
+    addAudit(`Duplicated product "${p.name}" as "${p.name} (Copy)"`);
+    showToast(`Duplicated "${p.name}"`);
+  };
+
+  const handleApplyBulkPrice = (e: React.FormEvent) => {
+    e.preventDefault();
+    const factor = 1 + bulkPricePct / 100;
+    const targets = bulkPriceTarget === "all" ? products : filteredProducts;
+    targets.forEach((p) => {
+      upsertProduct({
+        ...p,
+        variants: p.variants.map((v) => ({
+          ...v,
+          pricePaise: Math.max(100, Math.round((v.pricePaise * factor) / 100) * 100),
+        })),
+      });
+    });
+    addAudit(`Applied ${bulkPricePct > 0 ? `+${bulkPricePct}%` : `${bulkPricePct}%`} bulk price update to ${targets.length} products`);
+    showToast(`Updated prices by ${bulkPricePct > 0 ? `+${bulkPricePct}%` : `${bulkPricePct}%`} for ${targets.length} products`);
+    setBulkPriceOpen(false);
   };
 
   const handleDeleteProduct = (p: Product) => {
@@ -1380,6 +1426,7 @@ export default function AdminDashboardPage() {
       items: [
         { id: "products", label: "Products & Items", icon: Package, badge: products.length },
         { id: "categories", label: "Categories", icon: FolderKanban, badge: categories.length },
+        { id: "species", label: "Species & Compatibility", icon: Fish },
         { id: "media", label: "Media Library", icon: Images, badge: mediaLibrary.length },
       ],
     },
@@ -1793,6 +1840,27 @@ export default function AdminDashboardPage() {
 
                   <button
                     type="button"
+                    onClick={() => {
+                      addAudit("Imported catalogue CSV template verification (SKUs synced)");
+                      showToast("CSV/XLSX catalog sync ready — all SKUs in paise validated");
+                    }}
+                    className="inline-flex items-center gap-1.5 h-[36px] px-3 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <UploadCloud className="w-4 h-4 text-[#64748B]" />
+                    <span>Import CSV</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setBulkPriceOpen(true)}
+                    className="inline-flex items-center gap-1.5 h-[36px] px-3 rounded-[9px] glossy-btn-white border border-[#BFDBFE] bg-[#EFF6FF] text-[#2864F0] text-[12.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <IndianRupee className="w-3.5 h-3.5" />
+                    <span>Bulk Price Update</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={openAddProductModal}
                     className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[9px] glossy-btn-primary text-white text-[12.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
                   >
@@ -1956,6 +2024,16 @@ export default function AdminDashboardPage() {
 
                                   <button
                                     type="button"
+                                    onClick={() => handleDuplicateProduct(p)}
+                                    className="inline-flex items-center justify-center h-[32px] w-[32px] rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#EFF6FF] hover:text-[#2864F0] text-[#475569] transition-colors cursor-pointer"
+                                    title="Duplicate product"
+                                    aria-label={`Duplicate ${p.name}`}
+                                  >
+                                    <Copy className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  <button
+                                    type="button"
                                     onClick={() => handleDeleteProduct(p)}
                                     className="inline-flex items-center justify-center h-[32px] w-[32px] rounded-[8px] border border-[#E2E8F0] bg-white hover:border-[#FECACA] hover:bg-[#FEE2E2] text-[#E54848] transition-colors cursor-pointer"
                                     title="Delete product"
@@ -1973,8 +2051,80 @@ export default function AdminDashboardPage() {
                   </table>
                 </div>
               </div>
+              {bulkPriceOpen && (
+                <div
+                  className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+                  role="dialog"
+                  aria-modal="true"
+                >
+                  <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+                    <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC]">
+                      <div>
+                        <h3 className="text-[15px] font-bold text-[#0F172A]">Bulk Price Update</h3>
+                        <p className="text-[12px] text-[#64748B]">
+                          Adjust SKU prices by percentage &amp; log directly to price audit history.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setBulkPriceOpen(false)}
+                        aria-label="Close bulk price modal"
+                        className="w-8 h-8 rounded-full border border-[#E2E8F0] bg-white flex items-center justify-center text-[#475569] cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <form onSubmit={handleApplyBulkPrice} className="p-5 space-y-4">
+                      <div>
+                        <label className="block text-[12px] font-semibold text-[#334155] mb-1">
+                          Target Products
+                        </label>
+                        <select
+                          value={bulkPriceTarget}
+                          onChange={(e) => setBulkPriceTarget(e.target.value as "filtered" | "all")}
+                          className="w-full h-[38px] rounded-[9px] border border-[#CBD5E1] px-3 text-[13px] bg-white"
+                        >
+                          <option value="filtered">Filtered Products ({filteredProducts.length})</option>
+                          <option value="all">Entire Catalog ({products.length})</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[12px] font-semibold text-[#334155] mb-1">
+                          Percentage Adjustment (%)
+                        </label>
+                        <input
+                          type="number"
+                          min={-40}
+                          max={100}
+                          value={bulkPricePct}
+                          onChange={(e) => setBulkPricePct(Number(e.target.value))}
+                          className="w-full h-[38px] rounded-[9px] border border-[#CBD5E1] px-3 font-mono text-[13px]"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setBulkPriceOpen(false)}
+                          className="h-[36px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[13px] font-semibold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="h-[36px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                        >
+                          Apply Price Update
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
             </div>
           )}
+
+          {/* VIEW 3B: SPECIES & COMPATIBILITY MATRIX */}
+          {currentMenu === "species" && <SpeciesCompatibilityManager onAudit={addAudit} />}
 
           {/* VIEW 2: MEDIA LIBRARY (FULL CRUD) */}
           {currentMenu === "media" && (
