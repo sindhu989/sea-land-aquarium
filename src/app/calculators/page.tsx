@@ -67,6 +67,12 @@ export default function CalculatorsPage() {
             Tank Calculators
           </span>
           <Link
+            href="/tank-builder"
+            className="px-4 py-2 rounded-full bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#C9E6E0] text-xs font-semibold"
+          >
+            Tank Builder
+          </Link>
+          <Link
             href="/help"
             className="px-4 py-2 rounded-full bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#C9E6E0] text-xs font-semibold"
           >
