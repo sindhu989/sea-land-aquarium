@@ -62,6 +62,7 @@ import { LivestockQuarantineManager } from "@/components/admin/LivestockQuaranti
 import { SuppliersAndPosPanel } from "@/components/admin/SuppliersAndPosPanel";
 import { ExpensesPnlPanel } from "@/components/admin/ExpensesPnlPanel";
 import { OrderPackingStation } from "@/components/admin/OrderPackingStation";
+import { PayoutsExtraPanels, StoreCreditWalletPanel } from "@/components/admin/FinanceSubPanels";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -396,6 +397,7 @@ export default function AdminDashboardPage() {
 
   // Finance & GST Ledger state
   const [finTab, setFinTab] = useState<"gst" | "payouts" | "refunds" | "expenses">("gst");
+  const [codDeposited, setCodDeposited] = useState(false);
   const [gstInvoices, setGstInvoices] = useState<GstInvoiceRow[]>([
     { id: "INV-26-1042", customer: "Arjun Menon • Kerala", taxable: 8490, gst: 1528, total: 10018, status: "Pending Review" },
     { id: "INV-26-1041", customer: "Priya Nair • Karnataka", taxable: 4250, gst: 510, total: 4760, status: "Pending Review" },
@@ -3921,7 +3923,8 @@ export default function AdminDashboardPage() {
 
               {/* SUB-TAB 2: PAYOUTS & SETTLEMENTS */}
               {finTab === "payouts" && (
-                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                <div className="space-y-5">
+                  <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
                   <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
                     <h2 className="text-[16px] font-semibold text-[#0F172A]">
                       Gateway Payouts &amp; Settlements
@@ -4004,11 +4007,21 @@ export default function AdminDashboardPage() {
                     </table>
                   </div>
                 </div>
+                  <PayoutsExtraPanels
+                    codDeposited={codDeposited}
+                    onMarkDeposited={() => {
+                      setCodDeposited(true);
+                      addAudit("Recorded COD cash remittance ₹2,450 for #SLA-2026-4812");
+                      showToast("COD cash remittance ₹2,450 matched & deposited");
+                    }}
+                  />
+                </div>
               )}
 
               {/* SUB-TAB 3: DOA REFUND LEDGER */}
               {finTab === "refunds" && (
-                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                <div className="space-y-5">
+                  <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
                   <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
                     <h2 className="text-[16px] font-semibold text-[#0F172A]">
                       DOA Credit Notes &amp; Refunds
@@ -4086,6 +4099,8 @@ export default function AdminDashboardPage() {
                       </tbody>
                     </table>
                   </div>
+                </div>
+                  <StoreCreditWalletPanel />
                 </div>
               )}
 
