@@ -17,6 +17,10 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
+  Check,
+  Plane,
+  Home,
+  ShoppingCart,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { formatPaise, tText } from "@/lib/format";
@@ -98,6 +102,33 @@ export default function AccountPage() {
     orderFilter === "all" ? true : o.status === orderFilter
   );
 
+  const initials = profile.name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("") || "SL";
+
+  const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
+  const totalWishlistItems = wishlists.reduce((acc, wl) => acc + wl.productIds.length, 0);
+
+  const getOrderStepIndex = (status: CustomerOrder["status"]) => {
+    switch (status) {
+      case "Placed":
+      case "Confirmed":
+        return 0;
+      case "In packing":
+        return 1;
+      case "Shipped":
+        return 2;
+      case "Delivered":
+      case "DOA claimed":
+        return 3;
+      default:
+        return -1;
+    }
+  };
+
   const handleDownloadData = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -118,66 +149,110 @@ export default function AccountPage() {
   };
 
   const tabs: { id: AccountTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: "orders", label: "My Orders", icon: Package },
-    { id: "doa", label: "DOA Claims & Returns", icon: ShieldAlert },
+    { id: "orders", label: "My Orders & Tracking", icon: Package },
+    { id: "wishlists", label: "Saved Wishlist", icon: Heart },
+    { id: "addresses", label: "Saved Addresses", icon: MapPin },
     { id: "aquariums", label: "MyAquariums", icon: Fish },
-    { id: "wishlists", label: "Wishlists", icon: Heart },
-    { id: "addresses", label: "Addresses", icon: MapPin },
+    { id: "doa", label: "DOA Claims & Returns", icon: ShieldAlert },
     { id: "profile", label: "Profile & Security", icon: User },
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#123E46]">
-            {lang === "te" ? "నా ఖాతా" : `Welcome back, ${profile.name}`}
-          </h1>
-          <p className="text-sm text-slate-500">
-            Manage orders, GST invoices, DOA claims, saved tanks &amp; wishlists
-          </p>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+      {/* Account Profile Hero Banner */}
+      <div className="bg-[#F0F6F5] rounded-2xl border border-[#BEC9C6]/60 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex items-center gap-4 sm:gap-5">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#123E46] text-white flex items-center justify-center text-xl sm:text-2xl font-extrabold shrink-0 shadow-sm">
+            {initials}
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#123E46]">
+                {lang === "te" ? `నా ఖాతా • ${profile.name}` : profile.name}
+              </h1>
+              <span className="bg-[#C9E6E0] text-[#123E46] text-xs font-bold px-3 py-0.5 rounded-full">
+                Aquarist Club Member
+              </span>
+            </div>
+            <p className="text-sm text-[#49635F] mt-1">
+              {profile.email}
+              {defaultAddr ? ` • ${defaultAddr.city}, ${defaultAddr.state}` : ""}
+            </p>
+            <p className="text-xs text-[#49635F]/80 mt-0.5">
+              Manage live orders, 4-step oxygen transit tracking, GST invoices, DOA claims &amp; saved tanks
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 sm:gap-4">
+          <div className="bg-white px-5 py-3 rounded-xl border border-[#BEC9C6]/70 text-center min-w-[100px] shadow-xs">
+            <span className="block text-2xl font-extrabold text-[#123E46] font-mono">
+              {orders.length}
+            </span>
+            <span className="text-xs font-medium text-[#49635F]">Orders</span>
+          </div>
+          <div className="bg-white px-5 py-3 rounded-xl border border-[#BEC9C6]/70 text-center min-w-[100px] shadow-xs">
+            <span className="block text-2xl font-extrabold text-[#123E46] font-mono">
+              {totalWishlistItems}
+            </span>
+            <span className="text-xs font-medium text-[#49635F]">Wishlist</span>
+          </div>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        {/* Sidebar Tabs */}
-        <aside className="lg:col-span-3 bg-white rounded-2xl border border-[#BEC9C6] p-2.5 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
-                  active
-                    ? "bg-[#123E46] text-white"
-                    : "text-slate-700 hover:bg-[#F0F6F5]"
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${active ? "text-[#B5DED7]" : "text-[#004E47]"}`} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </aside>
+      {/* Stitch Pill Navigation Tabs */}
+      <div
+        role="tablist"
+        aria-label="Account sections"
+        className="flex items-center gap-2 border-b border-[#BEC9C6]/60 pb-4 overflow-x-auto no-scrollbar"
+      >
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
+                active
+                  ? "bg-[#004E47] text-white shadow-xs"
+                  : "text-[#49635F] hover:bg-[#F0F6F5] hover:text-[#123E46]"
+              }`}
+            >
+              <Icon className={`w-4 h-4 ${active ? "text-[#B5DED7]" : "text-[#004E47]"}`} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-        {/* Main Content */}
-        <div className="lg:col-span-9 space-y-6">
+      {/* Main Content */}
+      <div className="space-y-6">
           {/* TAB: ORDERS */}
           {activeTab === "orders" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-[#BEC9C6] p-4">
-                <h2 className="font-bold text-[#123E46]">Order History ({filteredOrders.length})</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-[#BEC9C6] px-5 py-4">
+                <div>
+                  <h2 className="font-bold text-lg text-[#123E46]">
+                    My Orders &amp; Tracking ({filteredOrders.length})
+                  </h2>
+                  <p className="text-xs text-[#49635F]">
+                    Live oxygen-bag dispatch milestones, GST invoices &amp; 1-click reorder
+                  </p>
+                </div>
                 <select
                   value={orderFilter}
                   onChange={(e) => setOrderFilter(e.target.value)}
-                  className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-1.5 text-sm font-semibold"
+                  aria-label="Filter orders by status"
+                  className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3.5 py-2 text-sm font-semibold text-[#123E46]"
                 >
                   <option value="all">All Statuses</option>
                   <option value="Confirmed">Confirmed</option>
                   <option value="In packing">In packing</option>
+                  <option value="Shipped">Shipped / In Transit</option>
                   <option value="Delivered">Delivered</option>
                   <option value="DOA claimed">DOA claimed</option>
                   <option value="Cancelled">Cancelled</option>
@@ -186,83 +261,152 @@ export default function AccountPage() {
 
               {filteredOrders.map((order) => {
                 const canCancel = ["Placed", "Confirmed"].includes(order.status);
+                const stepIdx = getOrderStepIndex(order.status);
+                const trackingSteps = [
+                  { label: "Order Confirmed", kind: "check" as const },
+                  { label: "Oxygen Packed", kind: "check" as const },
+                  { label: "In Transit", kind: "plane" as const },
+                  { label: "Delivered", kind: "home" as const },
+                ];
+                const progressWidth = stepIdx > 0 ? `${(stepIdx / 3) * 100}%` : "0%";
                 return (
                   <div
                     key={order.id}
-                    className="bg-white rounded-2xl border border-[#BEC9C6] p-5 space-y-4"
+                    className="bg-white rounded-2xl border border-[#BEC9C6] p-6 shadow-xs space-y-5"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E8F1EF] pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8F1EF] pb-4">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-extrabold text-[#123E46]">{order.id}</span>
-                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46]">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="font-bold text-lg text-[#123E46]">Order #{order.id}</span>
+                          <span
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                              order.status === "Cancelled"
+                                ? "bg-rose-50 text-rose-700"
+                                : "bg-[#C9E6E0] text-[#123E46]"
+                            }`}
+                          >
                             {order.status}
                           </span>
                           {order.hasLiveAnimal && (
-                            <span className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">
-                              Live Fish
+                            <span className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">
+                              Live Fish • Oxygen Transit
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Invoice: <strong>{order.invoiceNumber}</strong> • Payment: {order.paymentMethod}
+                        <p className="text-xs text-[#49635F] mt-1">
+                          Placed on {order.createdAt.slice(0, 10)} • Invoice:{" "}
+                          <strong className="text-[#123E46]">{order.invoiceNumber}</strong> • Payment:{" "}
+                          {order.paymentMethod}
                         </p>
                       </div>
 
                       <div className="text-right">
-                        <p className="font-extrabold text-base text-[#123E46]">
+                        <span className="text-xs font-medium text-[#49635F]">Total</span>
+                        <p className="font-mono font-bold text-lg text-[#123E46]">
                           {formatPaise(order.totalPaise)}
                         </p>
-                        <p className="text-xs text-slate-400">{order.createdAt.slice(0, 10)}</p>
                       </div>
                     </div>
 
+                    {/* Visual 4-Step Tracking Stepper */}
+                    {stepIdx >= 0 ? (
+                      <div className="py-2">
+                        <div className="relative flex items-center justify-between">
+                          <div className="absolute left-6 right-6 top-4 h-1 bg-[#E8F1EF] rounded-full z-0">
+                            <div
+                              className="h-full bg-[#17675F] rounded-full transition-all duration-300"
+                              style={{ width: progressWidth }}
+                            />
+                          </div>
+                          {trackingSteps.map((st, idx) => {
+                            const completed = idx < stepIdx;
+                            const active = idx === stepIdx;
+                            return (
+                              <div key={st.label} className="relative z-10 flex flex-col items-center gap-2 text-center">
+                                <div
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
+                                    completed || active
+                                      ? "bg-[#17675F] text-white"
+                                      : "bg-[#E8F1EF] text-[#49635F]"
+                                  } ${active ? "ring-4 ring-[#C9E6E0]" : ""}`}
+                                >
+                                  {st.kind === "check" && <Check className="w-4 h-4" />}
+                                  {st.kind === "plane" && <Plane className="w-4 h-4" />}
+                                  {st.kind === "home" && <Home className="w-4 h-4" />}
+                                </div>
+                                <span
+                                  className={`text-[11px] sm:text-xs leading-tight ${
+                                    active
+                                      ? "font-bold text-[#123E46]"
+                                      : completed
+                                        ? "font-semibold text-[#17675F]"
+                                        : "font-medium text-[#49635F]"
+                                  }`}
+                                >
+                                  {st.label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-semibold text-rose-700">
+                        Order Cancelled — refund / stock release processed.
+                      </div>
+                    )}
+
                     {/* Items */}
-                    <div className="space-y-2">
+                    <div className="space-y-2.5 pt-1">
                       {order.items.map((item) => (
-                        <div key={item.sku} className="flex items-center justify-between gap-3 text-sm">
-                          <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          key={item.sku}
+                          className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#F7FBFA] border border-[#E8F1EF]"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
                             <img
                               src={item.image}
                               alt={tText(item.name, lang)}
-                              className="w-11 h-11 rounded-lg object-cover bg-[#F0F6F5]"
+                              className="w-16 h-16 rounded-lg object-cover bg-[#F0F6F5] shrink-0"
                             />
                             <div className="min-w-0">
-                              <p className="font-semibold text-[#123E46] truncate">
+                              <p className="font-semibold text-sm text-[#123E46] truncate">
                                 {item.quantity}× {tText(item.name, lang)}
                               </p>
-                              <p className="text-xs text-slate-500">{item.variantLabel} • {item.sku}</p>
+                              <p className="text-xs text-[#49635F] mt-0.5">
+                                {item.variantLabel} • SKU: {item.sku}
+                              </p>
                             </div>
                           </div>
-                          <span className="font-bold text-[#123E46] shrink-0">
+                          <span className="font-mono font-bold text-sm text-[#123E46] shrink-0">
                             {formatPaise(item.unitPricePaise * item.quantity)}
                           </span>
                         </div>
                       ))}
                     </div>
 
-                    {/* Status Timeline */}
-                    <div className="p-3 rounded-xl bg-[#F7FBFA] border border-[#E8F1EF]">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                        Status Timeline
+                    {/* Status Timeline History */}
+                    <div className="p-3 rounded-xl bg-[#F0F6F5]/70 border border-[#E8F1EF]">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#49635F] mb-2">
+                        Status Audit Log
                       </p>
                       <div className="flex flex-wrap gap-3">
                         {order.statusHistory.map((h, idx) => (
                           <div key={`${h.status}-${idx}`} className="flex items-center gap-1.5 text-xs">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#17675F]" />
                             <span className="font-semibold text-[#123E46]">{h.status}</span>
-                            <span className="text-slate-400">({h.at})</span>
+                            <span className="text-[#49635F]">({h.at})</span>
                           </div>
                         ))}
                       </div>
                     </div>
 
                     {/* Actions */}
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <button
                         type="button"
                         onClick={() => setInvoiceOrder(order)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-[#F0F6F5] hover:bg-[#C9E6E0] text-[#123E46] px-3.5 py-2 rounded-xl cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-[#F0F6F5] hover:bg-[#C9E6E0] text-[#123E46] px-4 py-2 rounded-full transition cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5 text-[#004E47]" />
                         View GST Invoice
@@ -271,7 +415,7 @@ export default function AccountPage() {
                       <button
                         type="button"
                         onClick={() => reorderToCart(order.id)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-[#004E47] hover:bg-[#123E46] text-white px-3.5 py-2 rounded-xl cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-[#004E47] hover:bg-[#123E46] text-white px-4 py-2 rounded-full transition cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         Reorder
@@ -281,12 +425,12 @@ export default function AccountPage() {
                         <button
                           type="button"
                           onClick={() => cancelOrder(order.id)}
-                          className="text-xs font-bold text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-xl cursor-pointer"
+                          className="text-xs font-bold text-rose-600 hover:bg-rose-50 px-3.5 py-2 rounded-full transition cursor-pointer"
                         >
                           Cancel Order
                         </button>
                       ) : (
-                        <span className="text-[11px] text-slate-400 ml-auto flex items-center gap-1">
+                        <span className="text-[11px] text-[#49635F] ml-auto flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           {order.status === "Delivered"
                             ? "Delivered — DOA / Return available"
@@ -454,6 +598,26 @@ export default function AccountPage() {
           {/* TAB: MY AQUARIUMS */}
           {activeTab === "aquariums" && (
             <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-[#123E46]">MyAquariums ({myAquariums.length})</h2>
+                  <p className="text-xs text-[#49635F]">
+                    Save your home or office tank volumes for automatic fish stocking warnings at checkout
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById("tank-name-input");
+                    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    el?.focus();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#004E47] hover:bg-[#123E46] text-white text-sm font-semibold transition cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Add Tank
+                </button>
+              </div>
+
               <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-sky-950">
                 <AlertTriangle className="w-5 h-5 text-[#004E47] shrink-0 mt-0.5" />
                 <span>
@@ -463,29 +627,43 @@ export default function AccountPage() {
 
               <div className="grid sm:grid-cols-2 gap-4">
                 {myAquariums.map((tank) => (
-                  <div key={tank.id} className="bg-white rounded-2xl border border-[#BEC9C6] p-5 space-y-2">
-                    <div className="flex items-start justify-between">
+                  <div
+                    key={tank.id}
+                    className="bg-white rounded-2xl border border-[#BEC9C6] p-5 space-y-3 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-xs font-bold text-[#004E47] uppercase">{tank.waterType}</span>
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E8F1EF] text-[#004E47] uppercase">
+                            {tank.waterType}
+                          </span>
+                          <span className="text-xs font-mono font-semibold text-[#49635F]">
+                            Setup: {tank.setupDate}
+                          </span>
+                        </div>
                         <h3 className="font-extrabold text-base text-[#123E46]">{tank.name}</h3>
                       </div>
                       <button
                         type="button"
                         onClick={() => removeAquarium(tank.id)}
-                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                        aria-label={`Remove ${tank.name}`}
+                        className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                    <p className="text-sm font-bold text-[#123E46]">
-                      Volume: {tank.litres} Litres • Setup {tank.setupDate}
+                    <p className="text-sm font-mono font-bold text-[#123E46] bg-[#F7FBFA] border border-[#E8F1EF] rounded-xl px-3 py-2">
+                      Specs: {tank.litres} Litres • {tank.waterType} Habitat
                     </p>
-                    <p className="text-xs text-slate-600">
-                      <strong>Equipment:</strong> {tank.equipment || "Not listed"}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      <strong>Current Livestock:</strong> {tank.currentLivestock || "Cycling"}
-                    </p>
+                    <div className="space-y-1 text-xs text-[#49635F]">
+                      <p>
+                        <strong className="text-[#123E46]">Equipment:</strong> {tank.equipment || "Not listed"}
+                      </p>
+                      <p>
+                        <strong className="text-[#123E46]">Current Livestock:</strong>{" "}
+                        {tank.currentLivestock || "Cycling"}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -508,6 +686,7 @@ export default function AccountPage() {
               >
                 <h3 className="sm:col-span-2 font-bold text-[#123E46]">Add an Aquarium to MyAquariums</h3>
                 <input
+                  id="tank-name-input"
                   type="text"
                   placeholder="Tank Name (e.g. Office 60cm Reef)"
                   value={tankForm.name}
@@ -567,77 +746,96 @@ export default function AccountPage() {
 
           {/* TAB: WISHLISTS (Many lists per PDF Page 7) */}
           {activeTab === "wishlists" && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   createWishlist(newWishlistName);
                   setNewWishlistName("");
                 }}
-                className="bg-white rounded-2xl border border-[#BEC9C6] p-4 flex gap-2"
+                className="bg-white rounded-2xl border border-[#BEC9C6] p-4 flex flex-wrap sm:flex-nowrap gap-2.5"
               >
                 <input
                   type="text"
                   value={newWishlistName}
                   onChange={(e) => setNewWishlistName(e.target.value)}
                   placeholder="Create a new wishlist (e.g. Monsoon Shrimp Bowl)..."
-                  className="flex-1 rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
+                  className="flex-1 min-w-[200px] rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3.5 py-2 text-sm"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 bg-[#123E46] text-white text-xs font-bold px-4 rounded-xl cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-[#123E46] hover:bg-[#004E47] text-white text-xs font-bold px-5 py-2.5 rounded-full transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> New List
                 </button>
               </form>
 
               {wishlists.map((wl) => (
-                <div key={wl.id} className="bg-white rounded-2xl border border-[#BEC9C6] p-5 space-y-3">
-                  <h3 className="font-extrabold text-[#123E46]">
-                    {wl.name} ({wl.productIds.length})
-                  </h3>
+                <div key={wl.id} className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-extrabold text-lg text-[#123E46]">
+                      {wl.name}{" "}
+                      <span className="text-sm font-mono font-semibold text-[#49635F]">
+                        ({wl.productIds.length})
+                      </span>
+                    </h3>
+                  </div>
+
                   {wl.productIds.length === 0 ? (
-                    <p className="text-xs text-slate-500">No items saved in this list yet.</p>
+                    <div className="bg-white rounded-2xl border border-[#BEC9C6] p-6 text-xs text-[#49635F]">
+                      No items saved in this list yet.
+                    </div>
                   ) : (
-                    <div className="grid sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                       {wl.productIds.map((pid) => {
                         const prod = products.find((p) => p.id === pid);
                         if (!prod) return null;
                         return (
                           <div
                             key={pid}
-                            className="p-3 rounded-xl bg-[#F7FBFA] border border-[#E8F1EF] flex items-center gap-3"
+                            className="bg-white rounded-2xl border border-[#BEC9C6] overflow-hidden shadow-xs hover:shadow-md transition flex flex-col"
                           >
-                            <img
-                              src={prod.images[0]}
-                              alt={tText(prod.name, lang)}
-                              className="w-12 h-12 rounded-lg object-cover"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <Link
-                                href={`/product/${prod.slug}`}
-                                className="font-bold text-xs text-[#123E46] hover:text-[#004E47] truncate block"
+                            <div className="aspect-[4/3] bg-[#F0F6F5] relative overflow-hidden">
+                              <img
+                                src={prod.images[0]}
+                                alt={tText(prod.name, lang)}
+                                className="w-full h-full object-cover"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => toggleWishlistItem(wl.id, prod.id)}
+                                aria-label={`Remove ${tText(prod.name, lang)} from ${wl.name}`}
+                                className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 text-slate-500 hover:text-rose-600 flex items-center justify-center shadow-xs cursor-pointer"
                               >
-                                {tText(prod.name, lang)}
-                              </Link>
-                              <p className="text-xs text-slate-500">
-                                {formatPaise(prod.variants[0].pricePaise)}
-                              </p>
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => addToCart(prod.id, prod.variants[0].id)}
-                              className="text-xs font-bold text-[#004E47] hover:underline cursor-pointer"
-                            >
-                              Add
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleWishlistItem(wl.id, prod.id)}
-                              className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="p-4 flex flex-col flex-1 justify-between gap-3">
+                              <div>
+                                <p className="text-xs font-semibold text-[#17675F] capitalize mb-1">
+                                  {prod.category.replace(/-/g, " ")}
+                                </p>
+                                <Link
+                                  href={`/product/${prod.slug}`}
+                                  className="font-bold text-sm text-[#123E46] hover:text-[#004E47] line-clamp-2"
+                                >
+                                  {tText(prod.name, lang)}
+                                </Link>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E8F1EF]">
+                                <span className="font-mono font-bold text-[#123E46]">
+                                  {formatPaise(prod.variants[0].pricePaise)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => addToCart(prod.id, prod.variants[0].id)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#004E47] hover:bg-[#123E46] text-white text-xs font-semibold transition cursor-pointer"
+                                >
+                                  <ShoppingCart className="w-3.5 h-3.5" />
+                                  Add to Cart
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         );
                       })}
@@ -650,15 +848,25 @@ export default function AccountPage() {
 
           {/* TAB: ADDRESSES */}
           {activeTab === "addresses" && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <div className="grid sm:grid-cols-2 gap-4">
                 {addresses.map((addr) => (
-                  <div key={addr.id} className="bg-white rounded-2xl border border-[#BEC9C6] p-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase text-[#004E47]">
-                        {addr.label} {addr.isDefault ? "• Default" : ""}
-                      </span>
-                      <div className="flex gap-2">
+                  <div
+                    key={addr.id}
+                    className={`bg-white rounded-2xl p-6 space-y-2.5 shadow-xs ${
+                      addr.isDefault ? "border-2 border-[#004E47]" : "border border-[#BEC9C6]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-[#123E46]">{addr.label}</span>
+                        {addr.isDefault && (
+                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46]">
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
                         {!addr.isDefault && (
                           <button
                             type="button"
@@ -671,6 +879,7 @@ export default function AccountPage() {
                         <button
                           type="button"
                           onClick={() => removeAddress(addr.id)}
+                          aria-label={`Remove ${addr.label} address`}
                           className="text-slate-400 hover:text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -678,11 +887,11 @@ export default function AccountPage() {
                       </div>
                     </div>
                     <p className="font-bold text-sm text-[#123E46]">{addr.fullName}</p>
-                    <p className="text-xs text-slate-600">{addr.line1}</p>
-                    <p className="text-xs text-slate-600">
-                      {addr.city}, {addr.state} — {addr.pincode}
+                    <p className="text-xs text-[#49635F] leading-relaxed">{addr.line1}</p>
+                    <p className="text-xs text-[#49635F]">
+                      {addr.city}, {addr.state} — <span className="font-mono">{addr.pincode}</span>
                     </p>
-                    <p className="text-xs text-slate-500">{addr.phone}</p>
+                    <p className="text-xs font-mono text-[#49635F] pt-1">{addr.phone}</p>
                   </div>
                 ))}
               </div>
@@ -825,7 +1034,6 @@ export default function AccountPage() {
               </div>
             </div>
           )}
-        </div>
       </div>
 
       {/* GST Invoice Modal */}
