@@ -34,6 +34,8 @@ import {
   ExternalLink,
   Menu,
   RotateCcw,
+  Users,
+  UserPlus,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -192,8 +194,8 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
     subtitle: "Manage side-by-side English and Telugu storefront messaging.",
   },
   settings: {
-    title: "Settings & Audit Log",
-    subtitle: "Phase 1 / Phase 2 feature switches and immutable staff activity trail.",
+    title: "Staff & Permissions",
+    subtitle: "Manage team accounts, role-based access across store modules, and security audit logs.",
   },
 };
 
@@ -337,6 +339,29 @@ export default function AdminDashboardPage() {
   const [bannerEn, setBannerEn] = useState("Bring Thriving Underwater Worlds Home");
   const [bannerTe, setBannerTe] = useState("సజీవ జల ప్రపంచాన్ని మీ ఇంటికి తీసుకురండి");
 
+  // Staff & Permissions state (Stitch Admin Staff & Permissions screen)
+  const [staffTab, setStaffTab] = useState<"staff" | "matrix" | "audit" | "switches">("staff");
+  const [staffMembers, setStaffMembers] = useState([
+    { id: "STF-01", name: "Vikram Menon", email: "owner@sealand.in", role: "Owner", zone: "All Branches", mfa: "Authenticator", active: true },
+    { id: "STF-02", name: "Meera Nair", email: "manager@sealand.in", role: "Store Manager", zone: "Kochi Hub", mfa: "Authenticator", active: true },
+    { id: "STF-03", name: "Karthik Das", email: "aquarist@sealand.in", role: "Aquarist", zone: "Quarantine Bays FW/SW", mfa: "SMS OTP", active: true },
+    { id: "STF-04", name: "Suresh Pillai", email: "packing@sealand.in", role: "Packing Staff", zone: "Oxygen Dispatch", mfa: "SMS OTP", active: true },
+    { id: "STF-05", name: "Divya Krishnan", email: "accounts@sealand.in", role: "Accounts", zone: "GST & Settlements", mfa: "Authenticator", active: true },
+  ]);
+  const [permissionMatrix, setPermissionMatrix] = useState([
+    { cap: "Products & Media Catalog", perms: [true, true, false, false, false] },
+    { cap: "14-Day Quarantine Approval", perms: [true, true, true, false, false] },
+    { cap: "Oxygen-Packed Order Dispatch", perms: [true, true, false, true, false] },
+    { cap: "DOA Refund Authorization", perms: [true, true, false, false, true] },
+    { cap: "GST Invoices & Razorpay Recon", perms: [true, false, false, false, true] },
+    { cap: "Staff Invites & Role Edits", perms: [true, false, false, false, false] },
+  ]);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("Aquarist");
+  const [inviteZone, setInviteZone] = useState("Quarantine Bay SW-02");
+
   const allowedMenus = ROLE_ALLOWED_MENUS[role];
   const currentMenu: AdminMenu = allowedMenus.includes(activeMenu) ? activeMenu : allowedMenus[0];
 
@@ -346,6 +371,56 @@ export default function AdminDashboardPage() {
       { id: `al-${Date.now()}`, at: now, actor: role, action },
       ...prev,
     ]);
+  };
+
+  const handleToggleStaffStatus = (staffId: string) => {
+    const target = staffMembers.find((s) => s.id === staffId);
+    if (!target) return;
+    const nextActive = !target.active;
+    setStaffMembers((prev) =>
+      prev.map((s) => (s.id === staffId ? { ...s, active: nextActive } : s))
+    );
+    addAudit(`${nextActive ? "Reactivated" : "Suspended"} staff account ${target.email}`);
+    showToast(`${target.name} ${nextActive ? "reactivated" : "suspended"}`);
+  };
+
+  const handleTogglePermission = (rowIdx: number, colIdx: number) => {
+    const row = permissionMatrix[rowIdx];
+    if (!row) return;
+    setPermissionMatrix((prev) =>
+      prev.map((r, rI) =>
+        rI === rowIdx
+          ? { ...r, perms: r.perms.map((p, cI) => (cI === colIdx ? !p : p)) }
+          : r
+      )
+    );
+    addAudit(`Toggled "${row.cap}" role matrix permission`);
+    showToast(`Updated "${row.cap}" access`);
+  };
+
+  const handleInviteStaff = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inviteName.trim() || !inviteEmail.trim()) {
+      showToast("Please enter staff name and email");
+      return;
+    }
+    const nextId = `STF-0${staffMembers.length + 1}`;
+    const newMember = {
+      id: nextId,
+      name: inviteName.trim(),
+      email: inviteEmail.trim(),
+      role: inviteRole,
+      zone: inviteZone.trim() || "Hyderabad Hub",
+      mfa: "Pending Setup",
+      active: true,
+    };
+    setStaffMembers((prev) => [newMember, ...prev]);
+    addAudit(`Invited new staff member ${newMember.email} (${newMember.role})`);
+    showToast(`Invited ${newMember.email} as ${newMember.role}`);
+    setInviteName("");
+    setInviteEmail("");
+    setInviteModalOpen(false);
+    setStaffTab("staff");
   };
 
   // KPI metrics
@@ -823,7 +898,7 @@ export default function AdminDashboardPage() {
     { id: "inventory", label: "Inventory & Suppliers", icon: Boxes, badge: lowStockVariants.length },
     { id: "finance", label: "GST & Financials", icon: IndianRupee, badge: pendingGstCount },
     { id: "content", label: "Content (EN/TE)", icon: FileEdit },
-    { id: "settings", label: "Settings & Audit", icon: Settings },
+    { id: "settings", label: "Staff & Permissions", icon: Users, badge: staffMembers.filter((s) => s.active).length },
   ];
 
   const currentViewMeta = VIEW_TITLES[currentMenu];
@@ -1057,7 +1132,16 @@ export default function AdminDashboardPage() {
               <span className="hidden sm:inline">Upload Image</span>
             </button>
 
-            {currentMenu === "finance" && allowedMenus.includes("finance") ? (
+            {currentMenu === "settings" && allowedMenus.includes("settings") ? (
+              <button
+                type="button"
+                onClick={() => setInviteModalOpen(true)}
+                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Invite Staff Member</span>
+              </button>
+            ) : currentMenu === "finance" && allowedMenus.includes("finance") ? (
               <button
                 type="button"
                 onClick={handleMarkGstrReady}
@@ -2765,53 +2849,277 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 10: SETTINGS & AUDIT LOG */}
+          {/* VIEW 10: STAFF & PERMISSIONS (Stitch Directory, Matrix, Security Audit Log + Feature Switches) */}
           {currentMenu === "settings" && (
             <div className="space-y-6">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-4">
-                <h2 className="font-extrabold text-lg text-[#123E46]">
-                  Phase 1 / Phase 2 Feature Switches
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Keep Phase 2 features hidden until Phase 1 launch customers are onboarded (PDF Page 4 &amp; 10).
-                </p>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {Object.entries(featureSwitches).map(([k, val]) => (
-                    <label
-                      key={k}
-                      className="flex items-center justify-between p-3 rounded-xl bg-[#F7FBFA] border border-[#BEC9C6] text-sm font-semibold cursor-pointer"
+              {/* Staff & Security KPI Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Active Staff</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      {staffMembers.filter((s) => s.active).length}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                    <Users className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Defined Roles</p>
+                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                      5
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">MFA Verified</p>
+                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                      {staffMembers.filter((s) => s.mfa !== "Pending Setup").length} / {staffMembers.length}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-[#3F4947]">Audit Events (24h)</p>
+                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
+                      {auditLog.length}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                    <Settings className="w-5 h-5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Staff & Settings Sub-Navigation Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "staff", label: `Staff Directory (${staffMembers.length})` },
+                      { id: "matrix", label: "Role Permissions" },
+                      { id: "audit", label: `Security Audit Log (${auditLog.length})` },
+                      { id: "switches", label: "Feature Switches" },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setStaffTab(t.id)}
+                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                        staffTab === t.id
+                          ? "bg-[#123E46] text-white"
+                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                      }`}
                     >
-                      <span>{k}</span>
-                      <input
-                        type="checkbox"
-                        checked={val}
-                        onChange={() => {
-                          setFeatureSwitches((prev) => ({ ...prev, [k]: !val }));
-                          addAudit(`Toggled feature switch ${k} -> ${!val}`);
-                        }}
-                        className="accent-[#004E47]"
-                      />
-                    </label>
+                      {t.label}
+                    </button>
                   ))}
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-3">
-                <h3 className="font-extrabold text-base text-[#123E46]">
-                  Immutable Audit Log ({auditLog.length})
-                </h3>
-                <div className="space-y-2 max-h-72 overflow-y-auto">
-                  {auditLog.map((entry) => (
-                    <div key={entry.id} className="p-3 rounded-xl bg-[#F7FBFA] text-xs flex flex-wrap justify-between gap-2">
-                      <div>
-                        <span className="font-bold text-[#123E46]">{entry.actor}</span>
-                        <span className="text-slate-600 ml-2">{entry.action}</span>
-                      </div>
-                      <span className="text-slate-400 font-mono">{entry.at}</span>
-                    </div>
-                  ))}
+              {/* SUB-TAB 1: STAFF DIRECTORY */}
+              {staffTab === "staff" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">Team Accounts</h2>
+                    <span className="text-xs text-[#3F4947]">Hyderabad Hub &amp; Remote Ops</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Staff Member</th>
+                          <th className="py-3 px-4">Role</th>
+                          <th className="py-3 px-4">Assigned Zone</th>
+                          <th className="py-3 px-4">MFA</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {staffMembers.map((s) => (
+                          <tr key={s.id} className="hover:bg-[#F7FBFA]">
+                            <td className="py-3 px-4">
+                              <p className="font-semibold text-[#191C1C]">{s.name}</p>
+                              <p className="font-mono text-xs text-[#3F4947]">{s.email}</p>
+                            </td>
+                            <td className="py-3 px-4 font-semibold text-xs sm:text-sm text-[#123E46]">
+                              {s.role}
+                            </td>
+                            <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{s.zone}</td>
+                            <td className="py-3 px-4 text-xs font-semibold text-[#17675F]">{s.mfa}</td>
+                            <td className="py-3 px-4">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                  s.active
+                                    ? "bg-[#C9E6E0] text-[#123E46]"
+                                    : "bg-[#FFDAD6] text-[#93000A]"
+                                }`}
+                              >
+                                {s.active ? "Active" : "Suspended"}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStaffStatus(s.id)}
+                                className="px-3.5 py-1.5 rounded-full bg-[#F0F6F5] hover:bg-[#B5DED7] text-[#191C1C] text-xs font-semibold cursor-pointer"
+                              >
+                                {s.active ? "Suspend" : "Reactivate"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* SUB-TAB 2: ROLE PERMISSIONS MATRIX */}
+              {staffTab === "matrix" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                      Module Permission Matrix
+                    </h2>
+                    <span className="text-xs text-[#3F4947]">Click a permission badge to toggle access</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Module Capability</th>
+                          <th className="py-3 px-4 text-center">Owner</th>
+                          <th className="py-3 px-4 text-center">Manager</th>
+                          <th className="py-3 px-4 text-center">Aquarist</th>
+                          <th className="py-3 px-4 text-center">Packer</th>
+                          <th className="py-3 px-4 text-center">Accounts</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {permissionMatrix.map((row, rIdx) => (
+                          <tr key={row.cap} className="hover:bg-[#F7FBFA]">
+                            <td className="py-3 px-4 font-semibold text-[#191C1C]">{row.cap}</td>
+                            {row.perms.map((allowed, cIdx) => (
+                              <td key={`${row.cap}-${cIdx}`} className="py-3 px-4 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleTogglePermission(rIdx, cIdx)}
+                                  className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                                    allowed
+                                      ? "bg-[#C9E6E0] text-[#123E46]"
+                                      : "bg-[#F0F6F5] text-[#3F4947]"
+                                  }`}
+                                >
+                                  {allowed ? "Allowed" : "Restricted"}
+                                </button>
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 3: SECURITY AUDIT LOG */}
+              {staffTab === "audit" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
+                    <div>
+                      <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                        Security Audit Log ({auditLog.length})
+                      </h2>
+                      <p className="text-xs text-[#3F4947]">Immutable Admin Event Stream</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportCsv(
+                          "security-audit-log.csv",
+                          ["Timestamp", "Actor", "Action"],
+                          auditLog.map((e) => [e.at, e.actor, e.action])
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export Audit CSV
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
+                          <th className="py-3 px-4">Timestamp</th>
+                          <th className="py-3 px-4">Actor</th>
+                          <th className="py-3 px-4">Action</th>
+                          <th className="py-3 px-4">Event ID</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8F1EF]">
+                        {auditLog.map((entry) => (
+                          <tr key={entry.id} className="hover:bg-[#F7FBFA]">
+                            <td className="py-3 px-4 font-mono text-xs text-[#3F4947] tabular-nums whitespace-nowrap">
+                              {entry.at}
+                            </td>
+                            <td className="py-3 px-4 font-semibold text-xs sm:text-sm text-[#123E46] whitespace-nowrap">
+                              {entry.actor}
+                            </td>
+                            <td className="py-3 px-4 text-xs sm:text-sm text-[#191C1C]">{entry.action}</td>
+                            <td className="py-3 px-4 font-mono text-xs text-[#3F4947]">{entry.id}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 4: PHASE 1 / PHASE 2 FEATURE SWITCHES */}
+              {staffTab === "switches" && (
+                <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-4">
+                  <h2 className="font-extrabold text-lg text-[#123E46]">
+                    Phase 1 / Phase 2 Feature Switches
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Keep Phase 2 features hidden until Phase 1 launch customers are onboarded (PDF Page 4 &amp; 10).
+                  </p>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {Object.entries(featureSwitches).map(([k, val]) => (
+                      <label
+                        key={k}
+                        className="flex items-center justify-between p-3 rounded-xl bg-[#F7FBFA] border border-[#BEC9C6] text-sm font-semibold cursor-pointer"
+                      >
+                        <span>{k}</span>
+                        <input
+                          type="checkbox"
+                          checked={val}
+                          onChange={() => {
+                            setFeatureSwitches((prev) => ({ ...prev, [k]: !val }));
+                            addAudit(`Toggled feature switch ${k} -> ${!val}`);
+                          }}
+                          className="accent-[#004E47]"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </main>
@@ -3384,6 +3692,99 @@ export default function AdminDashboardPage() {
                   className="px-5 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
                 >
                   Save Batch (Day 1/14)
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* MODAL 5: INVITE STAFF MEMBER MODAL */}
+      {inviteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
+              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Invite Staff Member</h2>
+              <button
+                type="button"
+                onClick={() => setInviteModalOpen(false)}
+                aria-label="Close invite modal"
+                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleInviteStaff} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={inviteName}
+                  onChange={(e) => setInviteName(e.target.value)}
+                  placeholder="e.g. Arunima Sen"
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  Work Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="support@sealand.in"
+                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Role</label>
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value)}
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                  >
+                    <option value="Owner">Owner</option>
+                    <option value="Store Manager">Store Manager</option>
+                    <option value="Aquarist">Aquarist</option>
+                    <option value="Packing Staff">Packing Staff</option>
+                    <option value="Accounts">Accounts</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                    Assigned Zone
+                  </label>
+                  <input
+                    type="text"
+                    value={inviteZone}
+                    onChange={(e) => setInviteZone(e.target.value)}
+                    placeholder="Quarantine Bay SW-02"
+                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setInviteModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                >
+                  Send Invite
                 </button>
               </div>
             </form>
