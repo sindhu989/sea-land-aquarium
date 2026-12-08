@@ -11,6 +11,10 @@ export const metadata: Metadata = {
   title: "Admin Panel — Sea Land Aquarium",
   description:
     "Manage Sea Land Aquarium catalog products, categories, pricing, inventory, orders, coupons, GST finance, and media library.",
+  icons: {
+    icon: "/images/sea-land-logo.jpg",
+    apple: "/images/sea-land-logo.jpg",
+  },
 };
 
 export default function AdminLayout({

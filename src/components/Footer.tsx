@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Droplets } from "lucide-react";
 import { ui } from "@/data/i18n";
 
 export function Footer() {
@@ -16,10 +15,12 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 lg:px-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-sea-green">
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-aqua text-deep-ocean">
-                <Droplets className="w-5 h-5" />
-              </span>
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/sea-land-logo.jpg"
+                alt="Sea Land Aquariums"
+                className="w-12 h-12 rounded-full object-cover border border-sea-green bg-black shrink-0 shadow-xs"
+              />
               <span className="font-headline font-semibold text-lg text-white">
                 {ui("brandName")}
               </span>

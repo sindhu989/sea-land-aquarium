@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   LayoutDashboard,
@@ -38,6 +38,7 @@ import {
   CreditCard,
   Calendar,
   FileText,
+  Palette,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -69,7 +70,72 @@ type AdminMenu =
   | "finance"
   | "analytics"
   | "coupons"
+  | "colors"
   | "settings";
+
+const ADMIN_COLOR_PRESETS = [
+  { name: "Royal Blue", hex: "#2864F0", desc: "Default primary theme" },
+  { name: "Sky Cyan", hex: "#0284C7", desc: "Crisp reef cyan" },
+  { name: "Ocean Teal", hex: "#0D9488", desc: "Aquascape teal" },
+  { name: "Emerald Green", hex: "#059669", desc: "Planted tank green" },
+  { name: "Forest Green", hex: "#16A34A", desc: "Vibrant leaf green" },
+  { name: "Olive Lime", hex: "#65A30D", desc: "Bright moss accent" },
+  { name: "Amber Gold", hex: "#D97706", desc: "Warm golden coral" },
+  { name: "Burnt Orange", hex: "#EA580C", desc: "Clownfish orange" },
+  { name: "Crimson Red", hex: "#DC2626", desc: "Ruby coral red" },
+  { name: "Rose Pink", hex: "#E11D48", desc: "Betta crimson rose" },
+  { name: "Magenta Pink", hex: "#DB2777", desc: "Vibrant reef pink" },
+  { name: "Orchid Purple", hex: "#9333EA", desc: "Rich violet purple" },
+  { name: "Electric Violet", hex: "#7C3AED", desc: "Modern SaaS violet" },
+  { name: "Deep Indigo", hex: "#4F46E5", desc: "Midnight indigo" },
+  { name: "Graphite Slate", hex: "#334155", desc: "Minimal monochrome slate" },
+] as const;
+
+const ADMIN_COLOR_STORAGE_KEY = "sla_admin_accent_color_v1";
+const ADMIN_COLOR_EVENT = "sla-admin-color-change";
+
+function readAdminColorSnapshot(): string {
+  try {
+    const saved = window.localStorage.getItem(ADMIN_COLOR_STORAGE_KEY);
+    if (saved && /^#[0-9A-Fa-f]{6}$/.test(saved)) {
+      return saved.toUpperCase();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return "#2864F0";
+}
+
+function subscribeAdminColor(onStoreChange: () => void): () => void {
+  const handler = () => onStoreChange();
+  window.addEventListener("storage", handler);
+  window.addEventListener(ADMIN_COLOR_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(ADMIN_COLOR_EVENT, handler);
+  };
+}
+
+function persistAdminColor(hex: string) {
+  try {
+    window.localStorage.setItem(ADMIN_COLOR_STORAGE_KEY, hex);
+    window.dispatchEvent(new Event(ADMIN_COLOR_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function nextClientId(prefix: string): string {
+  return `${prefix}-${Date.now()}`;
+}
+
+function nextShortSuffix(): string {
+  return Date.now().toString().slice(-4);
+}
+
+function nextRandomInt(min: number, span: number): number {
+  return Math.floor(min + Math.random() * span);
+}
 
 function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {
   const escape = (val: string | number) => `"${String(val).replace(/"/g, '""')}"`;
@@ -204,6 +270,10 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
     title: "Coupon Management",
     subtitle: "Create and test category, product, and storewide coupon discount rules.",
   },
+  colors: {
+    title: "Colors UI",
+    subtitle: "Choose any preset or custom brand color to instantly re-theme the entire Admin Panel.",
+  },
   settings: {
     title: "Settings & Audit",
     subtitle: "Manage store configuration, feature switches, and admin audit logs.",
@@ -239,6 +309,34 @@ export default function AdminDashboardPage() {
 
   const [activeMenu, setActiveMenu] = useState<AdminMenu>("dashboard");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // Admin Colors UI Theme State (synced via useSyncExternalStore + localStorage)
+  const accentColor = useSyncExternalStore(
+    subscribeAdminColor,
+    readAdminColorSnapshot,
+    () => "#2864F0"
+  );
+  const [hexDraft, setHexDraft] = useState<string | null>(null);
+
+  useEffect(() => {
+    const shell = document.querySelector(".admin-shell") as HTMLElement | null;
+    if (shell) {
+      shell.style.setProperty("--admin-primary", accentColor);
+    }
+  }, [accentColor]);
+
+  const applyAdminColor = (hex: string, label?: string) => {
+    const normalized = hex.trim().startsWith("#") ? hex.trim().toUpperCase() : `#${hex.trim().toUpperCase()}`;
+    if (!/^#[0-9A-F]{6}$/.test(normalized)) {
+      showToast("Enter a valid 6-digit hex color (e.g. #0D9488)");
+      return;
+    }
+    persistAdminColor(normalized);
+    setHexDraft(null);
+    const presetName = label ?? ADMIN_COLOR_PRESETS.find((c) => c.hex === normalized)?.name ?? normalized;
+    addAudit(`Changed Admin Panel UI color to ${presetName} (${normalized})`);
+    showToast(`Admin UI color updated to ${presetName}`);
+  };
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -598,8 +696,8 @@ export default function AdminDashboardPage() {
           ),
         }
       : {
-          id: `prod-${Date.now()}`,
-          slug: `${slugify(productForm.name)}-${Date.now().toString().slice(-4)}`,
+          id: nextClientId("prod"),
+          slug: `${slugify(productForm.name)}-${nextShortSuffix()}`,
           name: productForm.name.trim(),
           shortDesc: productForm.spec.trim() || "Premium Sea Land Aquarium selection",
           longDesc:
@@ -619,9 +717,9 @@ export default function AdminDashboardPage() {
           images: [productForm.imageUrl],
           variants: [
             {
-              id: `var-${Date.now()}`,
+              id: nextClientId("var"),
               label: "Standard Unit",
-              sku: productForm.sku.trim() || `SLA-${Date.now().toString().slice(-4)}`,
+              sku: productForm.sku.trim() || `SLA-${nextShortSuffix()}`,
               mrpPaise,
               pricePaise,
               stock: resolvedStock,
@@ -786,7 +884,7 @@ export default function AdminDashboardPage() {
       showToast("Please enter a category name");
       return;
     }
-    const slug = editingCatSlug ?? (slugify(newCategoryName) || `cat-${Date.now()}`);
+    const slug = editingCatSlug ?? (slugify(newCategoryName) || nextClientId("cat"));
     const cat: CategoryItem = {
       slug,
       group: newCategoryGroup,
@@ -983,20 +1081,20 @@ export default function AdminDashboardPage() {
     const subtotalPaise = variant.pricePaise * qty;
     const gstPaise = Math.round((subtotalPaise * prod.gstRatePercent) / 100);
     const packingChargePaise = prod.flags.isLiveAnimal ? 8500 : 0;
-    const orderId = `SLA-${Math.floor(1045 + Math.random() * 8900)}`;
+    const orderId = `SLA-${nextRandomInt(1045, 8900)}`;
     const nowIso = new Date().toISOString();
     const shortTime = nowIso.slice(0, 16).replace("T", " ");
 
     const newOrder: CustomerOrder = {
       id: orderId,
-      invoiceNumber: `SLA/2026-27/00${Math.floor(150 + Math.random() * 800)}`,
+      invoiceNumber: `SLA/2026-27/00${nextRandomInt(150, 800)}`,
       createdAt: nowIso,
       status: orderDraftStatus,
       hasLiveAnimal: prod.flags.isLiveAnimal,
       paymentMethod: orderDraftPayment,
       customerEmail: orderDraftEmail.trim() || "customer@sealand.in",
       address: {
-        id: `addr-${Date.now()}`,
+        id: nextClientId("addr"),
         label: "Admin Entry",
         fullName: orderDraftName.trim() || "Walk-in Customer",
         phone: orderDraftPhone.trim() || "+91 98490 00000",
@@ -1075,7 +1173,7 @@ export default function AdminDashboardPage() {
     const existingOrder = orders.find((o) => o.id === returnTargetOrderId);
     const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
     const req: ReturnRequest = {
-      id: existingOrder?.returnRequest?.id ?? `RET-${Math.floor(205 + Math.random() * 790)}`,
+      id: existingOrder?.returnRequest?.id ?? `RET-${nextRandomInt(205, 790)}`,
       submittedAt: existingOrder?.returnRequest?.submittedAt ?? shortTime,
       reason: returnReason.trim() || "Customer requested return inspection.",
       status: returnStatus,
@@ -1283,6 +1381,7 @@ export default function AdminDashboardPage() {
     {
       heading: "SYSTEM ADMINISTRATION",
       items: [
+        { id: "colors", label: "Colors UI", icon: Palette },
         { id: "settings", label: "Settings & Audit", icon: Settings },
       ],
     },
@@ -1304,7 +1403,7 @@ export default function AdminDashboardPage() {
         }}
         className={`w-full min-h-[34px] py-1.5 flex items-center justify-between gap-2 px-2.5 rounded-[10px] text-[12.5px] font-medium transition-all cursor-pointer ${
           active
-            ? "bg-gradient-to-b from-[#3B76F6] to-[#2864F0] text-white font-semibold shadow-[0_4px_12px_rgba(40,100,240,0.28),inset_0_1px_0_rgba(255,255,255,0.3)]"
+            ? "admin-nav-active text-white font-semibold"
             : "text-[#334155] hover:bg-[#EFF6FF] hover:text-[#2864F0] border border-transparent"
         }`}
       >
@@ -1335,9 +1434,11 @@ export default function AdminDashboardPage() {
     <div className="flex flex-col h-full glossy-sidebar text-[#0F172A]">
       {/* Centered Top Logo */}
       <div className="px-3 py-2.5 flex flex-col items-center justify-center text-center gap-1 border-b border-[#E2E8F0] shrink-0 bg-white/90">
-        <div className="w-9 h-9 rounded-[10px] bg-gradient-to-b from-[#EFF6FF] to-[#DBEAFE] border border-[#BFDBFE] flex items-center justify-center text-[#2864F0] shrink-0 shadow-[0_3px_10px_rgba(40,100,240,0.14),inset_0_1px_0_rgba(255,255,255,1)]">
-          <Fish className="w-[18px] h-[18px]" />
-        </div>
+        <img
+          src="/images/sea-land-logo.jpg"
+          alt="Sea Land Aquariums"
+          className="w-11 h-11 rounded-full object-cover border border-[#BFDBFE] bg-black shrink-0 shadow-[0_3px_10px_rgba(40,100,240,0.16)]"
+        />
         <div className="min-w-0">
           <p className="font-bold text-[#0F172A] text-[13.5px] leading-tight truncate">
             Sea Land Admin
@@ -1367,7 +1468,7 @@ export default function AdminDashboardPage() {
       {/* Bottom Profile Section */}
       <div className="mt-auto p-2.5 border-t border-[#E2E8F0] space-y-1.5 shrink-0 bg-white/95">
         <div className="flex items-center gap-2 px-1">
-          <div className="w-7 h-7 rounded-full bg-gradient-to-b from-[#3B76F6] to-[#2864F0] text-white flex items-center justify-center text-[11px] font-bold shrink-0 shadow-xs">
+          <div className="w-7 h-7 rounded-full admin-nav-active text-white flex items-center justify-center text-[11px] font-bold shrink-0 shadow-xs">
             SA
           </div>
           <div className="min-w-0">
@@ -1388,7 +1489,10 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="min-h-screen bg-transparent text-[#0F172A] flex flex-col lg:flex-row overflow-x-clip">
+    <div
+      style={{ "--admin-primary": accentColor } as React.CSSProperties}
+      className="min-h-screen bg-transparent text-[#0F172A] flex flex-col lg:flex-row overflow-x-clip"
+    >
       {/* Desktop Fixed 252px Glossy White Sidebar */}
       <aside className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:w-[252px] lg:flex-col glossy-sidebar border-r border-[#E2E8F0] z-40">
         {renderSidebarNav()}
@@ -1441,8 +1545,20 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-3 shrink-0">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#2864F0] text-[12px] font-semibold">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveMenu("colors")}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white hover:bg-[#EFF6FF] border border-[#E2E8F0] text-[#0F172A] text-[12px] font-semibold cursor-pointer transition-colors shadow-xs"
+              title="Customize Admin UI Colors"
+            >
+              <span
+                className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                style={{ backgroundColor: accentColor }}
+              />
+              <span className="hidden md:inline">Colors UI</span>
+            </button>
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#2864F0] text-[12px] font-semibold">
               <span className="w-2 h-2 rounded-full bg-[#2864F0]" />
               {storeConfig.storeName} Console
             </span>
@@ -3774,7 +3890,184 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 10: STORE SETTINGS & AUDIT (FULL CRUD) */}
+          {/* VIEW 10: COLORS UI THEME CUSTOMIZER */}
+          {currentMenu === "colors" && (
+            <div className="space-y-[24px]">
+              {/* Active Theme Summary */}
+              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div
+                    className="w-12 h-12 rounded-[12px] border border-black/10 shadow-sm shrink-0 flex items-center justify-center text-white"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    <Palette className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                        Active Admin Accent Color
+                      </h2>
+                      <span className="font-mono text-[12px] font-bold px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#2864F0] border border-[#BFDBFE]">
+                        {ADMIN_COLOR_PRESETS.find((c) => c.hex === accentColor)?.name ?? "Custom"} ({accentColor})
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[#64748B] mt-0.5">
+                      Selecting any color below updates all buttons, active navigation items, badges, focus rings, and glossy highlights live.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => applyAdminColor("#2864F0", "Royal Blue")}
+                  className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[#2864F0]" />
+                  <span>Reset Default Blue</span>
+                </button>
+              </div>
+
+              {/* All Preset Colors Grid */}
+              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-4">
+                <div>
+                  <h3 className="text-[15px] font-semibold text-[#0F172A]">
+                    Select From All Theme Colors ({ADMIN_COLOR_PRESETS.length})
+                  </h3>
+                  <p className="text-[12px] text-[#64748B] mt-0.5">
+                    Click any swatch to switch the entire Admin UI color immediately.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {ADMIN_COLOR_PRESETS.map((preset) => {
+                    const isSelected = accentColor.toUpperCase() === preset.hex.toUpperCase();
+                    return (
+                      <button
+                        key={preset.hex}
+                        type="button"
+                        onClick={() => applyAdminColor(preset.hex, preset.name)}
+                        className={`group flex items-center gap-3 p-3 rounded-[12px] border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? "border-[#2864F0] bg-[#EFF6FF] shadow-xs"
+                            : "border-[#E2E8F0] bg-white hover:border-[#2864F0] hover:bg-[#F8FAFD]"
+                        }`}
+                      >
+                        <span
+                          className="w-9 h-9 rounded-[9px] shrink-0 border border-black/10 flex items-center justify-center text-white shadow-xs"
+                          style={{ backgroundColor: preset.hex }}
+                        >
+                          {isSelected && <Check className="w-4 h-4 stroke-[2.5]" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[13px] font-semibold text-[#0F172A] truncate">
+                            {preset.name}
+                          </span>
+                          <span className="block text-[11px] font-mono text-[#64748B]">
+                            {preset.hex}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Custom Any-Color Wheel Picker + Live UI Preview */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    applyAdminColor(hexDraft ?? accentColor);
+                  }}
+                  className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-4"
+                >
+                  <div>
+                    <h3 className="text-[15px] font-semibold text-[#0F172A]">
+                      Custom Color Picker (Any Color)
+                    </h3>
+                    <p className="text-[12px] text-[#64748B] mt-0.5">
+                      Pick any custom shade from the spectrum or enter a 6-digit Hex code.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex items-center gap-2.5 p-2 rounded-[10px] border border-[#CBD5E1] bg-white cursor-pointer">
+                      <input
+                        type="color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(hexDraft ?? accentColor) ? (hexDraft ?? accentColor) : accentColor}
+                        onChange={(e) => applyAdminColor(e.target.value)}
+                        aria-label="Pick custom admin color"
+                        className="w-10 h-10 rounded-[7px] border-0 p-0 bg-transparent cursor-pointer"
+                      />
+                      <span className="text-[12.5px] font-semibold text-[#0F172A] pr-2">
+                        Color Wheel
+                      </span>
+                    </label>
+
+                    <div className="flex-1 min-w-[150px]">
+                      <input
+                        type="text"
+                        value={hexDraft ?? accentColor}
+                        onChange={(e) => setHexDraft(e.target.value.toUpperCase())}
+                        placeholder="#2864F0"
+                        maxLength={7}
+                        className="w-full h-[44px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-mono uppercase text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="h-[44px] px-5 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer transition-colors"
+                    >
+                      Apply Hex
+                    </button>
+                  </div>
+                </form>
+
+                {/* Live Interactive UI Preview */}
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-4">
+                  <div>
+                    <h3 className="text-[15px] font-semibold text-[#0F172A]">
+                      Live UI Preview
+                    </h3>
+                    <p className="text-[12px] text-[#64748B] mt-0.5">
+                      All admin controls below reflect your selected color in real time.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      className="h-[36px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                    >
+                      Primary Action
+                    </button>
+                    <button
+                      type="button"
+                      className="h-[36px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] text-[13px] font-semibold cursor-pointer"
+                    >
+                      Secondary Button
+                    </button>
+                    <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#2864F0] text-[12px] font-semibold">
+                      Accent Badge
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px] font-semibold text-[#0F172A]">
+                      <span>Active Progress Bar</span>
+                      <span className="font-mono text-[#2864F0]">78%</span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-[#EFF6FF] overflow-hidden">
+                      <div className="h-full bg-[#2864F0] rounded-full w-[78%]" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 11: STORE SETTINGS & AUDIT (FULL CRUD) */}
           {currentMenu === "settings" && (
             <div className="space-y-[24px]">
               {/* Settings KPI Strip */}

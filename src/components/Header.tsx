@@ -10,7 +10,6 @@ import {
   Menu,
   X,
   ChevronDown,
-  Droplets,
   Home,
   LayoutGrid,
   Clock,
@@ -142,9 +141,11 @@ export function Header() {
                 <Menu className="w-5 h-5" />
               </button>
               <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-                <span className="inline-flex items-center justify-center w-10 h-10 rounded-[10px] bg-deep-ocean text-aqua group-hover:bg-sea-green transition-colors">
-                  <Droplets className="w-5 h-5" />
-                </span>
+                <img
+                  src="/images/sea-land-logo.jpg"
+                  alt="Sea Land Aquariums"
+                  className="w-11 h-11 rounded-full object-cover border border-light-outline-variant bg-black shrink-0 shadow-xs group-hover:scale-105 transition-transform"
+                />
                 <span className="flex flex-col">
                   <span className="font-headline font-bold text-lg text-deep-ocean leading-tight">
                     {ui("brandName")}
@@ -427,7 +428,14 @@ export function Header() {
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileDrawerOpen(false)} />
           <div className="relative w-80 max-w-[85vw] bg-white h-full overflow-y-auto p-5 shadow-2xl z-10 flex flex-col">
             <div className="flex items-center justify-between pb-4 border-b border-light-outline-variant">
-              <span className="font-headline font-bold text-lg text-deep-ocean">{ui("brandName")}</span>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/images/sea-land-logo.jpg"
+                  alt="Sea Land Aquariums"
+                  className="w-9 h-9 rounded-full object-cover border border-light-outline-variant bg-black shrink-0"
+                />
+                <span className="font-headline font-bold text-lg text-deep-ocean">{ui("brandName")}</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}

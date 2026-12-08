@@ -27,6 +27,10 @@ export const metadata: Metadata = {
   title: "Sea Land Aquarium — Discover Your Underwater World",
   description:
     "Shop quarantined freshwater & marine fish, live aquatic plants, rimless tanks, and precision aquarium gear across India with 100% Live-Arrival Guarantee.",
+  icons: {
+    icon: "/images/sea-land-logo.jpg",
+    apple: "/images/sea-land-logo.jpg",
+  },
 };
 
 export default function RootLayout({

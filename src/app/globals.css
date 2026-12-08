@@ -91,6 +91,14 @@ body {
 }
 
 .admin-shell {
+  --admin-primary: #2864F0;
+  --admin-primary-light: color-mix(in srgb, var(--admin-primary) 82%, #ffffff);
+  --admin-primary-dark: color-mix(in srgb, var(--admin-primary) 80%, #000000);
+  --admin-soft: color-mix(in srgb, var(--admin-primary) 10%, #ffffff);
+  --admin-mid: color-mix(in srgb, var(--admin-primary) 18%, #ffffff);
+  --admin-border: color-mix(in srgb, var(--admin-primary) 30%, #ffffff);
+  --admin-ink: color-mix(in srgb, var(--admin-primary) 72%, #000000);
+
   font-family: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-inter), system-ui, sans-serif;
   --font-headline: var(--font-inter), system-ui, sans-serif;
@@ -100,8 +108,8 @@ body {
   --font-sans: var(--font-inter), system-ui, sans-serif;
   background-color: #F3F5F9;
   background-image:
-    radial-gradient(circle at 14% 0%, rgba(40, 100, 240, 0.07) 0%, transparent 44%),
-    radial-gradient(circle at 88% 6%, rgba(219, 234, 254, 0.55) 0%, transparent 42%),
+    radial-gradient(circle at 14% 0%, color-mix(in srgb, var(--admin-primary) 8%, transparent) 0%, transparent 44%),
+    radial-gradient(circle at 88% 6%, color-mix(in srgb, var(--admin-primary) 14%, transparent) 0%, transparent 42%),
     linear-gradient(180deg, #F8FAFD 0%, #F3F5F9 100%);
   color: #0F172A;
 }
@@ -111,7 +119,7 @@ body {
   backdrop-filter: blur(14px);
   box-shadow:
     0 8px 26px -10px rgba(15, 23, 42, 0.09),
-    0 2px 6px -1px rgba(40, 100, 240, 0.04),
+    0 2px 6px -1px color-mix(in srgb, var(--admin-primary, #2864F0) 6%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
@@ -132,13 +140,20 @@ body {
 }
 
 .glossy-btn-primary {
-  background: linear-gradient(180deg, #3B76F6 0%, #2864F0 100%);
+  background: linear-gradient(180deg, var(--admin-primary-light, #3B76F6) 0%, var(--admin-primary, #2864F0) 100%);
   box-shadow:
-    0 3px 10px rgba(40, 100, 240, 0.28),
+    0 3px 10px color-mix(in srgb, var(--admin-primary, #2864F0) 28%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 .glossy-btn-primary:hover {
-  background: linear-gradient(180deg, #2864F0 0%, #1E50D0 100%);
+  background: linear-gradient(180deg, var(--admin-primary, #2864F0) 0%, var(--admin-primary-dark, #1E50D0) 100%);
+}
+
+.admin-nav-active {
+  background: linear-gradient(180deg, var(--admin-primary-light, #3B76F6) 0%, var(--admin-primary, #2864F0) 100%);
+  box-shadow:
+    0 4px 12px color-mix(in srgb, var(--admin-primary, #2864F0) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 .glossy-btn-white {
@@ -148,5 +163,63 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 .glossy-btn-white:hover {
-  background: linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 100%);
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--admin-soft, #EFF6FF) 100%);
+}
+
+/* Dynamic Admin Accent Color Overrides across Tailwind utilities */
+.admin-shell .text-\[\#2864F0\] {
+  color: var(--admin-primary);
+}
+.admin-shell .text-\[\#1E40AF\] {
+  color: var(--admin-ink);
+}
+.admin-shell .bg-\[\#2864F0\],
+.admin-shell .bg-\[\#3B82F6\] {
+  background-color: var(--admin-primary);
+}
+.admin-shell .bg-\[\#2864F0\]\/70 {
+  background-color: color-mix(in srgb, var(--admin-primary) 70%, transparent);
+}
+.admin-shell .bg-\[\#EFF6FF\] {
+  background-color: var(--admin-soft);
+}
+.admin-shell .bg-\[\#EFF6FF\]\/60 {
+  background-color: color-mix(in srgb, var(--admin-primary) 7%, #ffffff);
+}
+.admin-shell .bg-\[\#DBEAFE\] {
+  background-color: var(--admin-mid);
+}
+.admin-shell .border-\[\#2864F0\] {
+  border-color: var(--admin-primary);
+}
+.admin-shell .border-\[\#BFDBFE\],
+.admin-shell .border-\[\#DBEAFE\] {
+  border-color: var(--admin-border);
+}
+.admin-shell .accent-\[\#2864F0\] {
+  accent-color: var(--admin-primary);
+}
+.admin-shell .ring-\[\#2864F0\] {
+  --tw-ring-color: var(--admin-primary);
+}
+.admin-shell .focus\:border-\[\#2864F0\]:focus {
+  border-color: var(--admin-primary);
+}
+.admin-shell .hover\:text-\[\#2864F0\]:hover {
+  color: var(--admin-primary);
+}
+.admin-shell .hover\:border-\[\#2864F0\]:hover {
+  border-color: var(--admin-primary);
+}
+.admin-shell .hover\:bg-\[\#EFF6FF\]:hover {
+  background-color: var(--admin-soft);
+}
+.admin-shell .hover\:bg-\[\#EFF6FF\]\/60:hover {
+  background-color: color-mix(in srgb, var(--admin-primary) 7%, #ffffff);
+}
+.admin-shell .hover\:bg-\[\#DBEAFE\]:hover {
+  background-color: var(--admin-mid);
+}
+.admin-shell .hover\:file\:bg-\[\#EFF6FF\]:hover::file-selector-button {
+  background-color: var(--admin-soft);
 }
