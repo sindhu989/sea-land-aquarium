@@ -59,6 +59,7 @@ import { DeliveryOperationsManager } from "@/components/admin/DeliveryOperations
 import { ContentCmsManager } from "@/components/admin/ContentCmsManager";
 import { SpeciesCompatibilityManager } from "@/components/admin/SpeciesCompatibilityManager";
 import { LivestockQuarantineManager } from "@/components/admin/LivestockQuarantineManager";
+import { SuppliersAndPosPanel } from "@/components/admin/SuppliersAndPosPanel";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -378,6 +379,7 @@ export default function AdminDashboardPage() {
   const [auditLog, setAuditLog] = useState(INITIAL_AUDIT_LOG);
 
   // Inventory Management state
+  const [invSubTab, setInvSubTab] = useState<"stock" | "suppliers" | "pos" | "adjustments">("stock");
   const [stockFilter, setStockFilter] = useState<"all" | "healthy" | "low" | "out">("all");
   const [invCategoryFilter, setInvCategoryFilter] = useState<string>("all");
   const [invSearch, setInvSearch] = useState("");
@@ -2601,6 +2603,54 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
+                {/* Inventory Sub-Tabs */}
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-2 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Inventory sections">
+                  {[
+                    { id: "stock" as const, label: "Stock Levels" },
+                    { id: "suppliers" as const, label: "Suppliers (3)" },
+                    { id: "pos" as const, label: "Purchase Orders" },
+                    { id: "adjustments" as const, label: "Movements & Adjustments" },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={invSubTab === tab.id}
+                      onClick={() => setInvSubTab(tab.id)}
+                      className={`h-[36px] px-3.5 rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
+                        invSubTab === tab.id
+                          ? "glossy-btn-primary text-white shadow-xs"
+                          : "text-[#475569] hover:bg-[#EFF6FF] hover:text-[#2864F0]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {invSubTab !== "stock" && (
+                  <SuppliersAndPosPanel
+                    activeSubTab={invSubTab}
+                    onAudit={addAudit}
+                    onLogMovement={({ sku, type, qty, note }) => {
+                      setMovements((prev) => [
+                        {
+                          id: nextClientId("sm"),
+                          date: new Date().toISOString().slice(0, 16).replace("T", " "),
+                          sku,
+                          type,
+                          qty,
+                          by: "Admin / Ops",
+                          note,
+                        },
+                        ...prev,
+                      ]);
+                    }}
+                  />
+                )}
+
+                {invSubTab === "stock" && (
+                <>
                 {/* Search + Filter + Quick Select & Update Stock */}
                 <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-4">
                   <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
@@ -2843,7 +2893,11 @@ export default function AdminDashboardPage() {
                     </table>
                   </div>
                 </div>
+                </>
+                )}
 
+                {(invSubTab === "stock" || invSubTab === "adjustments") && (
+                <>
                 {/* Stock Movement Ledger */}
                 <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
                   <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
@@ -2905,6 +2959,8 @@ export default function AdminDashboardPage() {
                     </table>
                   </div>
                 </div>
+                </>
+                )}
               </div>
             );
           })()}
