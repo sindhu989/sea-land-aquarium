@@ -40,6 +40,11 @@ import {
   FileText,
   Palette,
   Truck,
+  BellRing,
+  Globe2,
+  Volume2,
+  VolumeX,
+  Zap,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -49,6 +54,7 @@ import { useStore } from "@/context/StoreContext";
 import { formatPaise } from "@/lib/format";
 import { CouponManager } from "@/components/admin/CouponManager";
 import { DeliveryOperationsManager } from "@/components/admin/DeliveryOperationsManager";
+import { ContentCmsManager } from "@/components/admin/ContentCmsManager";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -73,6 +79,7 @@ type AdminMenu =
   | "finance"
   | "analytics"
   | "coupons"
+  | "cms"
   | "colors"
   | "settings";
 
@@ -276,6 +283,10 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
   coupons: {
     title: "Coupon Management",
     subtitle: "Create and test category, product, and storewide coupon discount rules.",
+  },
+  cms: {
+    title: "Content & Bilingual CMS",
+    subtitle: "Edit home banner headlines in English & Telugu and manage guides & SEO slugs.",
   },
   colors: {
     title: "Colors UI",
@@ -510,9 +521,17 @@ export default function AdminDashboardPage() {
     supportEmail: "admin@sealand.in",
     supportPhone: "+91 40 4812 9000",
     gstin: "36AABCS1429M1Z5",
+    invoiceSeries: "SLA-2026-",
+    razorpayKeyId: "rzp_live_98••••••42",
   });
   const [settingsTab, setSettingsTab] = useState<"switches" | "config" | "audit">("switches");
   const [auditNoteInput, setAuditNoteInput] = useState("");
+  const [auditSearch, setAuditSearch] = useState("");
+  const [orderSoundEnabled, setOrderSoundEnabled] = useState(true);
+  const [liveAlertSeq, setLiveAlertSeq] = useState(4821);
+  const [liveAlertOrderText, setLiveAlertOrderText] = useState(
+    "New Order #SLA-2026-4821 arrived (₹2,140 • 10x Cardinal Tetra + Filter) — awaiting packing."
+  );
 
   // Analytics & Reports state
   const [anaTab, setAnaTab] = useState<"sales" | "livestock" | "funnel">("sales");
@@ -1389,6 +1408,7 @@ export default function AdminDashboardPage() {
     {
       heading: "SYSTEM ADMINISTRATION",
       items: [
+        { id: "cms", label: "Content & Bilingual CMS", icon: Globe2 },
         { id: "colors", label: "Colors UI", icon: Palette },
         { id: "settings", label: "Settings & Audit", icon: Settings },
       ],
@@ -2176,6 +2196,59 @@ export default function AdminDashboardPage() {
           {/* VIEW 4: DASHBOARD */}
           {currentMenu === "dashboard" && (
             <div className="space-y-[24px]">
+              {/* Live New Order Alert Banner + Sound & Test Alert Controls */}
+              <div className="glossy-card rounded-[13px] border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] to-white p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-[#2864F0] text-white flex items-center justify-center shrink-0">
+                    <BellRing className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#2864F0]">
+                      Live Order Stream • Just now
+                    </p>
+                    <p className="text-[13px] font-semibold text-[#0F172A] truncate">
+                      {liveAlertOrderText}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !orderSoundEnabled;
+                      setOrderSoundEnabled(next);
+                      showToast(next ? "New order chime enabled" : "New order chime muted");
+                    }}
+                    className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[12px] font-semibold text-[#0F172A] cursor-pointer"
+                  >
+                    {orderSoundEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5 text-[#2864F0]" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5 text-[#64748B]" />
+                    )}
+                    <span>Live Order Sound: {orderSoundEnabled ? "ON" : "MUTED"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const num = liveAlertSeq + 1;
+                      setLiveAlertSeq(num);
+                      setLiveAlertOrderText(
+                        `New Order #SLA-2026-${num} arrived (₹1,680 • Halfmoon Betta + Plants) — awaiting packing.`
+                      );
+                      addAudit(`Triggered live order alert #SLA-2026-${num}`);
+                      showToast(
+                        `Live order alert triggered${orderSoundEnabled ? " with chime" : ""}`
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-[9px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Test Live Alert</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
                 {[
                   { label: "Today's Revenue", val: formatPaise(todayRevenuePaise), sub: `${orders.length} total orders`, icon: IndianRupee, iconBg: "bg-[#EFF6FF] text-[#2864F0]", bar: "bg-[#2864F0]" },
@@ -2203,6 +2276,26 @@ export default function AdminDashboardPage() {
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Operational Health Pulse Row (Today's Livestock, DOA, Support & 30d Live Arrival) */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { label: "Livestock Deaths Today", val: "1 fish", accent: "text-[#DC2626]" },
+                  { label: "Open DOA Claims", val: `${orders.filter((o) => o.doaClaim?.status === "Under Review").length + 1} claims`, accent: "text-[#D97706]" },
+                  { label: "Open Support Tickets", val: "3 chats", accent: "text-[#2864F0]" },
+                  { label: "30-Day Live Arrival", val: "99.2%", accent: "text-[#059669]" },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="glossy-card rounded-[13px] border border-[#E2E8F0] px-4 py-3.5 flex items-center justify-between gap-2"
+                  >
+                    <span className="text-[12.5px] font-medium text-[#64748B]">{stat.label}</span>
+                    <span className={`font-mono text-[15px] font-bold tabular-nums ${stat.accent}`}>
+                      {stat.val}
+                    </span>
+                  </div>
+                ))}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
@@ -3901,6 +3994,9 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
+          {/* VIEW 9D: CONTENT & BILINGUAL CMS */}
+          {currentMenu === "cms" && <ContentCmsManager onAudit={addAudit} />}
+
           {/* VIEW 10: COLORS UI THEME CUSTOMIZER */}
           {currentMenu === "colors" && (
             <div className="space-y-[24px]">
@@ -4295,6 +4391,24 @@ export default function AdminDashboardPage() {
                         className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                       />
                     </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Invoice Series</label>
+                      <input
+                        type="text"
+                        value={storeConfig.invoiceSeries}
+                        onChange={(e) => setStoreConfig((s) => ({ ...s, invoiceSeries: e.target.value.toUpperCase() }))}
+                        className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Razorpay Key ID</label>
+                      <input
+                        type="text"
+                        value={storeConfig.razorpayKeyId}
+                        onChange={(e) => setStoreConfig((s) => ({ ...s, razorpayKeyId: e.target.value }))}
+                        className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
                   </div>
                   <div className="flex justify-end pt-2">
                     <button
@@ -4318,6 +4432,14 @@ export default function AdminDashboardPage() {
                       <p className="text-[12px] text-[#64748B] mt-0.5">Admin Event Stream &amp; Manual Notes</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="search"
+                        value={auditSearch}
+                        onChange={(e) => setAuditSearch(e.target.value)}
+                        placeholder="Filter by staff or action..."
+                        aria-label="Filter audit log entries"
+                        className="h-[36px] rounded-[9px] border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-[12px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -4369,7 +4491,17 @@ export default function AdminDashboardPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E2E8F0]">
-                        {auditLog.map((entry) => (
+                        {auditLog
+                          .filter((entry) => {
+                            const q = auditSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            return (
+                              entry.actor.toLowerCase().includes(q) ||
+                              entry.action.toLowerCase().includes(q) ||
+                              entry.id.toLowerCase().includes(q)
+                            );
+                          })
+                          .map((entry) => (
                           <tr key={entry.id} className="bg-white hover:bg-[#F8FAFD] transition-colors">
                             <td className="px-5 py-3.5 font-mono text-[12px] text-[#64748B] tabular-nums whitespace-nowrap">
                               {entry.at}
