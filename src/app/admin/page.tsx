@@ -333,6 +333,8 @@ export default function AdminDashboardPage() {
     updateOrderStatus,
     deleteOrder,
     markOrderPacked,
+    approveDoaClaim,
+    updateDoaClaimStatus,
     upsertReturnRequest,
     updateReturnRequestStatus,
     deleteReturnRequest,
@@ -1406,6 +1408,8 @@ export default function AdminDashboardPage() {
   const totalInventoryUnits = allInventorySkus.reduce((s, item) => s + item.variant.stock, 0);
   const returnOrders = orders.filter((o) => Boolean(o.returnRequest));
   const openReturnRequests = returnOrders.filter((o) => o.returnRequest?.status === "Requested").length;
+  const doaOrders = orders.filter((o) => Boolean(o.doaClaim));
+  const openDoaClaims = doaOrders.filter((o) => o.doaClaim?.status === "Under Review").length;
   const selectedOrderDetails = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) ?? null,
     [orders, selectedOrderId]
@@ -1446,7 +1450,7 @@ export default function AdminDashboardPage() {
         { id: "inventory", label: "Inventory Management", icon: Boxes, badge: lowStockVariants.length },
         { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
         { id: "delivery", label: "Delivery & Live Ops", icon: Truck },
-        { id: "doa", label: "Claims & Returns", icon: RotateCcw, badge: openReturnRequests },
+        { id: "doa", label: "Claims & Returns", icon: RotateCcw, badge: openReturnRequests + openDoaClaims },
       ],
     },
     {
@@ -2442,7 +2446,7 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
                   { label: "Livestock Deaths Today", val: "1 fish", accent: "text-[#DC2626]" },
-                  { label: "Open DOA Claims", val: `${orders.filter((o) => o.doaClaim?.status === "Under Review").length + 1} claims`, accent: "text-[#D97706]" },
+                  { label: "Open DOA Claims", val: `${openDoaClaims} claims`, accent: "text-[#D97706]" },
                   { label: "Open Support Tickets", val: "3 chats", accent: "text-[#2864F0]" },
                   { label: "30-Day Live Arrival", val: "99.2%", accent: "text-[#059669]" },
                 ].map((stat) => (
@@ -3334,6 +3338,123 @@ export default function AdminDashboardPage() {
                     </button>
                   </div>
                 </div>
+
+                {/* Live-Arrival DOA Claims Section */}
+                {doaOrders.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-[16px] font-bold text-[#0F172A]">
+                        Live-Arrival DOA Claims ({doaOrders.length})
+                      </h2>
+                      <span className="text-[12px] font-medium text-[#64748B]">
+                        48-Hour Guarantee • Approve Store Credit, Replacement, or Refund
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {doaOrders.map((o) => {
+                        const claim = o.doaClaim!;
+                        const firstItem = o.items[0];
+                        const isUnderReview = claim.status === "Under Review";
+                        const isApproved = claim.status === "Approved";
+                        return (
+                          <article
+                            key={`doa-${o.id}`}
+                            className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 flex flex-col gap-4 justify-between"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <img
+                                  src={firstItem?.image ?? "/images/betta-fish.jpg"}
+                                  alt={firstItem?.name ?? "DOA Livestock"}
+                                  className="w-[54px] h-[54px] rounded-[10px] object-cover border border-[#E2E8F0] bg-[#F3F5F9] shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2864F0] text-[11px] font-bold">
+                                      DOA Claim
+                                    </span>
+                                    <span className="font-mono text-[12.5px] font-bold text-[#0F172A]">
+                                      {claim.id}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedOrderId(o.id)}
+                                      className="font-mono text-[12px] font-bold text-[#2864F0] hover:underline cursor-pointer"
+                                    >
+                                      Order #{o.id}
+                                    </button>
+                                  </div>
+                                  <p className="text-[12.5px] text-[#0F172A] font-semibold truncate mt-0.5">
+                                    {o.address.fullName} ({o.address.city})
+                                  </p>
+                                  <p className="text-[11.5px] text-[#64748B] truncate">
+                                    Media: {claim.mediaName} • {claim.submittedAt}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="font-mono font-bold text-[16px] text-[#0F172A] tabular-nums shrink-0">
+                                {formatPaise(claim.claimAmountPaise ?? o.totalPaise)}
+                              </span>
+                            </div>
+
+                            <div className="text-[12.5px] text-[#475569] space-y-1">
+                              <p className="font-semibold text-[#0F172A]">
+                                {firstItem?.name}
+                              </p>
+                              <p>{claim.notes}</p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0]">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold ${
+                                  isApproved
+                                    ? "bg-[#D1FAE5] text-[#065F46]"
+                                    : claim.status === "Rejected"
+                                    ? "bg-[#FEE2E2] text-[#E54848]"
+                                    : "bg-[#FEF3C7] text-[#B45309]"
+                                }`}
+                              >
+                                {isApproved ? `${claim.resolution} Approved` : claim.status}
+                              </span>
+
+                              {isUnderReview ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updateDoaClaimStatus(o.id, "Approved", "Store Credit", claim.notes);
+                                      addAudit(`Issued Store Credit for ${claim.id} (Order #${o.id})`);
+                                      showToast(`Store Credit Issued for ${claim.id}`);
+                                    }}
+                                    className="h-[32px] px-3 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer"
+                                  >
+                                    Store Credit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      approveDoaClaim(o.id, false);
+                                      addAudit(`Approved Refund for ${claim.id} (Order #${o.id})`);
+                                      showToast(`Refund Approved for ${claim.id}`);
+                                    }}
+                                    className="h-[32px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer"
+                                  >
+                                    Approve Refund
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-[12px] font-semibold text-[#059669]">
+                                  Settled
+                                </span>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {filteredReturnOrders.length === 0 ? (
                   <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-10 text-center text-[13px] text-[#64748B]">
