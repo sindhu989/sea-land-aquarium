@@ -46,7 +46,7 @@ export default function ProductDetailPage({
   const [qty, setQty] = useState(1);
   const [activeTab, setActiveTab] = useState<DetailTab>("care");
 
-  const [reviews, setReviews] = useState(product?.reviews ?? []);
+  const [extraReviews, setExtraReviews] = useState<NonNullable<typeof product>["reviews"]>([]);
   const [newReviewTitle, setNewReviewTitle] = useState("");
   const [newReviewComment, setNewReviewComment] = useState("");
   const [newReviewRating, setNewReviewRating] = useState(5);
@@ -58,17 +58,25 @@ export default function ProductDetailPage({
 
   if (!product || !variant) return notFound();
 
+  const reviews = [...extraReviews, ...product.reviews];
+  const displayReviewCount = product.reviewCount + extraReviews.length;
+
   const categoryObj = categories.find((c) => c.slug === product.category);
   const discount = calcDiscountPercent(variant.mrpPaise, variant.pricePaise);
   const savingsPaise = Math.max(0, variant.mrpPaise - variant.pricePaise);
   const defaultWishlist = wishlists[0];
   const isWishlisted = defaultWishlist?.productIds.includes(product.id);
-  const companionProducts = products.filter((p) => p.id !== product.id).slice(0, 4);
+  const companionCategories = new Set(["aquatic-plants", "fish-food", "lighting", "aquariums-tanks"]);
+  const otherProducts = products.filter((p) => p.id !== product.id);
+  const companionProducts = [
+    ...otherProducts.filter((p) => companionCategories.has(p.category)),
+    ...otherProducts.filter((p) => !companionCategories.has(p.category)),
+  ].slice(0, 4);
 
   const handleReviewSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newReviewTitle.trim() || !newReviewComment.trim()) return;
-    setReviews((prev) => [
+    setExtraReviews((prev) => [
       {
         id: `rev-${Date.now()}`,
         author: "Verified Hobbyist",
@@ -90,7 +98,7 @@ export default function ProductDetailPage({
     <div>
       <div className="max-w-7xl mx-auto px-4 lg:px-6 pt-6 space-y-8 pb-10">
         {/* Breadcrumb */}
-        <nav className="flex flex-wrap items-center gap-1.5 text-xs font-label font-semibold text-[#3F4947]">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-label font-semibold text-[#3F4947]">
           <Link href="/" className="hover:text-[#004E47]">Home</Link>
           <ChevronRight className="w-3.5 h-3.5" />
           {categoryObj && (
@@ -205,7 +213,7 @@ export default function ProductDetailPage({
                 {product.rating.toFixed(1)}
               </span>
               <span className="font-body text-sm text-[#3F4947]">
-                ({reviews.length || product.reviewCount} verified aquarist reviews)
+                ({displayReviewCount} verified aquarist reviews)
               </span>
             </div>
 
@@ -267,6 +275,7 @@ export default function ProductDetailPage({
               <div className="inline-flex items-center rounded-full border border-[#BEC9C6] bg-white px-2 py-1 gap-2">
                 <button
                   type="button"
+                  aria-label="Decrease quantity"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
                   className="w-8 h-8 rounded-full hover:bg-[#C9E6E0] font-label font-bold cursor-pointer"
                 >
@@ -275,6 +284,7 @@ export default function ProductDetailPage({
                 <span className="font-mono text-sm font-semibold w-6 text-center tabular-nums">{qty}</span>
                 <button
                   type="button"
+                  aria-label="Increase quantity"
                   onClick={() => setQty((q) => Math.min(variant.stock, q + 1))}
                   className="w-8 h-8 rounded-full hover:bg-[#C9E6E0] font-label font-bold cursor-pointer"
                 >
@@ -379,7 +389,7 @@ export default function ProductDetailPage({
               [
                 ["care", product.species ? "Care Guide & Tankmates" : product.equipment ? "Specs & Installation" : "Details & Usage"],
                 ["shipping", "Shipping & Live Guarantee"],
-                ["reviews", `Customer Reviews (${reviews.length || product.reviewCount})`],
+                ["reviews", `Customer Reviews (${displayReviewCount})`],
               ] as [DetailTab, string][]
             ).map(([key, label]) => {
               const active = activeTab === key;
@@ -595,6 +605,7 @@ export default function ProductDetailPage({
               >
                 <h3 className="font-title font-semibold text-base text-[#191C1C]">Write a Review</h3>
                 <select
+                  aria-label="Select rating stars"
                   value={newReviewRating}
                   onChange={(e) => setNewReviewRating(Number(e.target.value))}
                   className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
