@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { COUPONS } from "@/data/products";
 import { useStore } from "@/context/StoreContext";
-import { formatPaise, tText } from "@/lib/format";
+import { formatPaise, getUpgradeTankPlan, tText } from "@/lib/format";
 
 export default function CartPage() {
   const {
@@ -23,6 +23,7 @@ export default function CartPage() {
     savedForLater,
     cartSummary,
     appliedCouponCode,
+    addToCart,
     updateCartQty,
     removeFromCart,
     saveItemForLater,
@@ -30,6 +31,7 @@ export default function CartPage() {
     removeSavedItem,
     applyCoupon,
     removeCoupon,
+    showToast,
   } = useStore();
 
   const [couponInput, setCouponInput] = useState("");
@@ -41,6 +43,16 @@ export default function CartPage() {
     e.preventDefault();
     const res = applyCoupon(couponInput);
     setCouponFeedback(res);
+  };
+
+  const tankWarning = cartSummary.warnings.find((w) => w.startsWith("Tank size warning:"));
+  const upgradeTankPlan = tankWarning ? getUpgradeTankPlan(cart, products) : null;
+
+  const handleUpgradeCartTank = () => {
+    if (!upgradeTankPlan) return;
+    upgradeTankPlan.undersizedItems.forEach((item) => removeFromCart(item.productId, item.variantId));
+    addToCart(upgradeTankPlan.upgradeProduct.id, upgradeTankPlan.upgradeVariant.id, 1);
+    showToast(`Switched to ${upgradeTankPlan.upgradeVariant.label}`);
   };
 
   return (
@@ -61,16 +73,25 @@ export default function CartPage() {
 
       {/* Cart Warnings (PDF Page 6: Price/stock changed, min order, tank size warning) */}
       {cartSummary.warnings.length > 0 && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-2">
-          <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+        <div role="alert" className="rounded-2xl bg-light-tertiary-container border border-light-tertiary/30 p-4 space-y-2.5 text-light-on-tertiary-container">
+          <div className="flex items-center gap-2 font-bold text-sm">
+            <AlertTriangle className="w-5 h-5 text-light-tertiary shrink-0" />
             <span>Important Cart Checks</span>
           </div>
-          <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm text-amber-900">
+          <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm">
             {cartSummary.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
+          {upgradeTankPlan && (
+            <button
+              type="button"
+              onClick={handleUpgradeCartTank}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-light-tertiary hover:bg-[#123E46] text-white font-label text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Switch to {upgradeTankPlan.upgradeVariant.tankLitresIncluded}L Starter Kit ({upgradeTankPlan.upgradeVariant.label})
+            </button>
+          )}
         </div>
       )}
 

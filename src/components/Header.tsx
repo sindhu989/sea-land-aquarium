@@ -20,9 +20,10 @@ import {
   Tag,
   Trash2,
   CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import { ui } from "@/data/i18n";
-import { formatPaise, tText } from "@/lib/format";
+import { formatPaise, getUpgradeTankPlan, tText } from "@/lib/format";
 import { useStore } from "@/context/StoreContext";
 
 export function Header() {
@@ -33,12 +34,14 @@ export function Header() {
     categories,
     cart,
     cartSummary,
+    addToCart,
     updateCartQty,
     removeFromCart,
     recentSearches,
     addRecentSearch,
     clearRecentSearches,
     toastMessage,
+    showToast,
   } = useStore();
 
   const pathname = usePathname();
@@ -97,6 +100,16 @@ export function Header() {
 
   const oxygenShippingThreshold = 149900; // ₹1,499
   const shippingFeePaise = cartSummary.subtotalPaise >= oxygenShippingThreshold ? 0 : 14900;
+
+  const tankWarning = cartSummary.warnings.find((w) => w.startsWith("Tank size warning:"));
+  const upgradeTankPlan = tankWarning ? getUpgradeTankPlan(cart, products) : null;
+
+  const handleUpgradeCartTank = () => {
+    if (!upgradeTankPlan) return;
+    upgradeTankPlan.undersizedItems.forEach((item) => removeFromCart(item.productId, item.variantId));
+    addToCart(upgradeTankPlan.upgradeProduct.id, upgradeTankPlan.upgradeVariant.id, 1);
+    showToast(`Switched to ${upgradeTankPlan.upgradeVariant.label}`);
+  };
 
   return (
     <>
@@ -506,6 +519,36 @@ export function Header() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {cartSummary.warnings.length > 0 && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-light-tertiary-container text-light-on-tertiary-container border border-light-tertiary/30 space-y-2"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-light-tertiary" />
+                    <div className="space-y-1 text-xs">
+                      <p className="font-label font-bold text-sm">
+                        {tankWarning ? "Tank Size & Cart Checks" : "Cart Checks"}
+                      </p>
+                      <ul className="list-disc list-inside space-y-0.5">
+                        {cartSummary.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                  {upgradeTankPlan && (
+                    <button
+                      type="button"
+                      onClick={handleUpgradeCartTank}
+                      className="px-3.5 py-1.5 rounded-full bg-light-tertiary hover:bg-deep-ocean text-white font-label text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Switch to {upgradeTankPlan.upgradeVariant.tankLitresIncluded}L Kit ({upgradeTankPlan.upgradeVariant.label})
+                    </button>
+                  )}
+                </div>
+              )}
+
               {cart.length === 0 ? (
                 <div className="py-12 text-center space-y-3">
                   <ShoppingCart className="w-10 h-10 text-light-outline mx-auto" />
