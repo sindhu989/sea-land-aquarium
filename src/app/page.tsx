@@ -150,6 +150,7 @@ export default function HomePage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           {visibleCategories.map((cat) => {
             const isSelected = inlineCategory === cat.slug;
+            const catCount = products.filter((p) => p.category === cat.slug).length;
             return (
               <button
                 key={cat.slug}
@@ -174,7 +175,8 @@ export default function HomePage() {
                     {tText(cat.name, lang)}
                   </h3>
                   <p className="font-body text-xs text-light-on-surface-variant line-clamp-1">
-                    {tText(cat.description, lang)}
+                    <span className="font-mono font-semibold text-sea-green">{catCount}</span>{" "}
+                    {catCount === 1 ? "item" : "items"} • {tText(cat.description, lang)}
                   </p>
                 </div>
               </button>
@@ -213,6 +215,7 @@ export default function HomePage() {
               <Search className="w-4 h-4 text-light-on-surface-variant absolute left-3 pointer-events-none" />
               <input
                 type="search"
+                aria-label="Filter featured products by name"
                 value={inlineSearch}
                 onChange={(e) => setInlineSearch(e.target.value)}
                 placeholder="Search by product name..."
@@ -222,6 +225,7 @@ export default function HomePage() {
 
             <div className="lg:col-span-3">
               <select
+                aria-label="Filter featured products by category"
                 value={inlineCategory}
                 onChange={(e) => setInlineCategory(e.target.value)}
                 className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-sm text-light-on-surface focus:border-light-primary"
@@ -237,6 +241,7 @@ export default function HomePage() {
 
             <div className="lg:col-span-2">
               <select
+                aria-label="Sort featured products by price"
                 value={inlineSort}
                 onChange={(e) => setInlineSort(e.target.value)}
                 className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-sm text-light-on-surface focus:border-light-primary"
@@ -395,7 +400,7 @@ export default function HomePage() {
                   </li>
                 ))}
               </ul>
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <span className="font-mono font-bold text-2xl text-deep-ocean tabular-nums">
                   {formatPaise(starterKitProduct.variants[0].pricePaise)}
                 </span>
@@ -407,6 +412,13 @@ export default function HomePage() {
                   <ShoppingCart className="w-4 h-4" />
                   <span>Add Starter Kit to Cart</span>
                 </button>
+                <Link
+                  href={`/product/${starterKitProduct.slug}`}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-full border border-light-outline-variant text-deep-ocean hover:bg-light-surface-container-low font-label text-sm font-semibold transition-colors"
+                >
+                  <span>View Kit Details</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
             </div>
           </div>
