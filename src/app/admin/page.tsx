@@ -46,6 +46,7 @@ import {
   VolumeX,
   Zap,
   Copy,
+  HeartPulse,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
@@ -57,6 +58,7 @@ import { CouponManager } from "@/components/admin/CouponManager";
 import { DeliveryOperationsManager } from "@/components/admin/DeliveryOperationsManager";
 import { ContentCmsManager } from "@/components/admin/ContentCmsManager";
 import { SpeciesCompatibilityManager } from "@/components/admin/SpeciesCompatibilityManager";
+import { LivestockQuarantineManager } from "@/components/admin/LivestockQuarantineManager";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -75,6 +77,7 @@ type AdminMenu =
   | "categories"
   | "species"
   | "media"
+  | "quarantine"
   | "inventory"
   | "orders"
   | "delivery"
@@ -262,6 +265,10 @@ const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
   media: {
     title: "Media Library",
     subtitle: "Upload, edit, and manage storefront photos across products and categories.",
+  },
+  quarantine: {
+    title: "Livestock & Quarantine",
+    subtitle: "Track 14-day quarantine batches, vat locations, mortality logs, and clearance approvals.",
   },
   inventory: {
     title: "Inventory Management",
@@ -1433,6 +1440,7 @@ export default function AdminDashboardPage() {
     {
       heading: "STORE OPERATIONS",
       items: [
+        { id: "quarantine", label: "Livestock & Quarantine", icon: HeartPulse },
         { id: "inventory", label: "Inventory Management", icon: Boxes, badge: lowStockVariants.length },
         { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
         { id: "delivery", label: "Delivery & Live Ops", icon: Truck },
@@ -3429,6 +3437,9 @@ export default function AdminDashboardPage() {
               </div>
             );
           })()}
+
+          {/* VIEW 5B: LIVESTOCK & QUARANTINE */}
+          {currentMenu === "quarantine" && <LivestockQuarantineManager onAudit={addAudit} />}
 
           {/* VIEW 7C: DELIVERY & LIVE-ARRIVAL OPERATIONS */}
           {currentMenu === "delivery" && <DeliveryOperationsManager onAudit={addAudit} />}
