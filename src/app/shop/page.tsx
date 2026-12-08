@@ -2,7 +2,7 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, type ReadonlyURLSearchParams } from "next/navigation";
 import {
   LayoutGrid,
   List,
@@ -18,6 +18,7 @@ import { tText } from "@/lib/format";
 import { ProductCard } from "@/components/ProductCard";
 
 type PriceRangeKey = "all" | "under-500" | "500-1500" | "1500-3000" | "above-3000";
+type CareBucket = "Beginner" | "Planted" | "Marine";
 
 function matchesPriceRange(priceRupees: number, range: PriceRangeKey): boolean {
   if (range === "under-500") return priceRupees < 500;
@@ -27,8 +28,7 @@ function matchesPriceRange(priceRupees: number, range: PriceRangeKey): boolean {
   return true;
 }
 
-function ShopCatalogInner() {
-  const searchParams = useSearchParams();
+function ShopCatalogInner({ searchParams }: { searchParams: ReadonlyURLSearchParams }) {
   const { lang, products, categories } = useStore();
 
   const initialCategory = searchParams.get("category") ?? "all";
@@ -39,6 +39,7 @@ function ShopCatalogInner() {
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [priceRange, setPriceRange] = useState<PriceRangeKey>("all");
+  const [careBuckets, setCareBuckets] = useState<CareBucket[]>([]);
   const [minRating, setMinRating] = useState<number>(0);
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
   const [waterType, setWaterType] = useState<string>("all");
@@ -86,6 +87,27 @@ function ShopCatalogInner() {
 
       const minVariantPriceRupees = Math.min(...p.variants.map((v) => v.pricePaise)) / 100;
       if (!matchesPriceRange(minVariantPriceRupees, priceRange)) return false;
+      if (careBuckets.length > 0) {
+        const matchesBucket = careBuckets.some((bucket) => {
+          if (bucket === "Beginner") return p.species?.careLevel === "Beginner" || Boolean(p.flags.isStarterKit);
+          if (bucket === "Planted") {
+            return (
+              p.category === "aquatic-plants" ||
+              p.category === "co2-fertilizers" ||
+              p.tags.some((t) => t.toLowerCase().includes("plant"))
+            );
+          }
+          if (bucket === "Marine") {
+            return (
+              p.species?.waterType === "Marine" ||
+              p.category === "marine-fish" ||
+              p.category === "corals-anemones"
+            );
+          }
+          return false;
+        });
+        if (!matchesBucket) return false;
+      }
       if (p.rating < minRating) return false;
       if (selectedBrand !== "all" && p.brand !== selectedBrand) return false;
 
@@ -123,6 +145,7 @@ function ShopCatalogInner() {
     initialTag,
     searchQuery,
     priceRange,
+    careBuckets,
     minRating,
     selectedBrand,
     waterType,
@@ -138,6 +161,7 @@ function ShopCatalogInner() {
     setSelectedCategory("all");
     setSearchQuery("");
     setPriceRange("all");
+    setCareBuckets([]);
     setMinRating(0);
     setSelectedBrand("all");
     setWaterType("all");
@@ -145,6 +169,12 @@ function ShopCatalogInner() {
     setTemperament("all");
     setMaxTankLitres(500);
     setOnlyInStock(false);
+  };
+
+  const toggleCareBucket = (bucket: CareBucket) => {
+    setCareBuckets((prev) =>
+      prev.includes(bucket) ? prev.filter((b) => b !== bucket) : [...prev, bucket]
+    );
   };
 
   const activeChips: string[] = [];
@@ -162,6 +192,7 @@ function ShopCatalogInner() {
     };
     activeChips.push(labels[priceRange]);
   }
+  careBuckets.forEach((b) => activeChips.push(b === "Beginner" ? "Beginner Friendly" : b === "Planted" ? "Planted Tank" : "Marine Reef"));
   if (waterType !== "all") activeChips.push(waterType);
   if (careLevel !== "all") activeChips.push(careLevel);
   if (temperament !== "all") activeChips.push(temperament);
@@ -185,12 +216,13 @@ function ShopCatalogInner() {
 
       {/* Search */}
       <div>
-        <label className="block text-xs font-label font-semibold text-[#191C1C] mb-1.5">
+        <label htmlFor="shop-search-input" className="block text-xs font-label font-semibold text-[#191C1C] mb-1.5">
           Search Products
         </label>
         <div className="relative flex items-center">
           <Search className="w-4 h-4 text-[#3F4947] absolute left-3 pointer-events-none" />
           <input
+            id="shop-search-input"
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -255,6 +287,32 @@ function ShopCatalogInner() {
                 checked={priceRange === val}
                 onChange={() => setPriceRange(val)}
                 className="accent-[#004E47]"
+              />
+              <span className="text-sm text-[#191C1C]">{label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Stitch Tank & Care Level Quick Filters */}
+      <div className="border-t border-[#E8F1EF] pt-4">
+        <h3 className="font-title font-semibold text-sm text-[#191C1C] mb-2">
+          Tank &amp; Care Level
+        </h3>
+        <div className="space-y-1.5">
+          {(
+            [
+              ["Beginner", "Beginner Friendly"],
+              ["Planted", "Planted Tank"],
+              ["Marine", "Marine Reef"],
+            ] as [CareBucket, string][]
+          ).map(([val, label]) => (
+            <label key={val} className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={careBuckets.includes(val)}
+                onChange={() => toggleCareBucket(val)}
+                className="rounded accent-[#004E47]"
               />
               <span className="text-sm text-[#191C1C]">{label}</span>
             </label>
@@ -423,7 +481,7 @@ function ShopCatalogInner() {
       {/* Main Split */}
       <section className="max-w-7xl mx-auto px-4 lg:px-6 py-8">
         <div className="grid lg:grid-cols-12 gap-8 items-start">
-          <aside className="hidden lg:block lg:col-span-3 bg-white border border-[#BEC9C6] rounded-xl p-5 sticky top-28">
+          <aside className="hidden lg:block lg:col-span-3 bg-white border border-[#BEC9C6] rounded-xl p-5 sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto">
             {FiltersPanel}
           </aside>
 
@@ -457,12 +515,16 @@ function ShopCatalogInner() {
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0">
+                <label htmlFor="shop-sort-select" className="font-label text-xs font-semibold text-[#3F4947]">
+                  Sort by:
+                </label>
                 <select
+                  id="shop-sort-select"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   className="rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-1.5 text-sm font-label font-semibold text-[#191C1C]"
                 >
-                  <option value="featured">Sort: Featured</option>
+                  <option value="featured">Featured</option>
                   <option value="price-asc">Price: Low to High</option>
                   <option value="price-desc">Price: High to Low</option>
                   <option value="rating">Top Rated</option>
@@ -549,10 +611,15 @@ function ShopCatalogInner() {
   );
 }
 
+function ShopCatalogKeyed() {
+  const sp = useSearchParams();
+  return <ShopCatalogInner key={sp.toString()} searchParams={sp} />;
+}
+
 export default function ShopPage() {
   return (
     <Suspense fallback={<div className="max-w-7xl mx-auto px-4 py-12 text-sm text-[#3F4947]">Loading Sea Land Aquarium catalog...</div>}>
-      <ShopCatalogInner />
+      <ShopCatalogKeyed />
     </Suspense>
   );
 }
