@@ -419,6 +419,7 @@ export function Header() {
               <li><Link href="/shop?category=aquariums-tanks" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">Aquariums</Link></li>
               <li><Link href="/shop?category=filters-pumps" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">Filters &amp; Equipment</Link></li>
               <li><Link href="/tank-builder" className={`font-label font-semibold transition-colors ${pathname === "/tank-builder" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>Tank Builder</Link></li>
+              <li><Link href="/disease-identifier" className={`font-label font-semibold transition-colors ${pathname === "/disease-identifier" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>Disease ID</Link></li>
               <li><Link href="/learn" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navLearn", lang)}</Link></li>
               <li><Link href="/calculators" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navCalculators", lang)}</Link></li>
               <li><Link href="/help" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navHelp", lang)}</Link></li>
@@ -456,6 +457,7 @@ export function Header() {
                 { href: "/", label: ui("navHome", lang) },
                 { href: "/shop", label: ui("navShop", lang) },
                 { href: "/tank-builder", label: "Tank Builder" },
+                { href: "/disease-identifier", label: "Disease Identifier" },
                 { href: "/learn", label: ui("navLearn", lang) },
                 { href: "/calculators", label: ui("navCalculators", lang) },
                 { href: "/help", label: ui("navHelp", lang) },

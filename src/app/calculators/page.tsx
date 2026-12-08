@@ -73,6 +73,12 @@ export default function CalculatorsPage() {
             Tank Builder
           </Link>
           <Link
+            href="/disease-identifier"
+            className="px-4 py-2 rounded-full bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#C9E6E0] text-xs font-semibold"
+          >
+            Disease Identifier
+          </Link>
+          <Link
             href="/help"
             className="px-4 py-2 rounded-full bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#C9E6E0] text-xs font-semibold"
           >
