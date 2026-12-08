@@ -61,6 +61,7 @@ import { SpeciesCompatibilityManager } from "@/components/admin/SpeciesCompatibi
 import { LivestockQuarantineManager } from "@/components/admin/LivestockQuarantineManager";
 import { SuppliersAndPosPanel } from "@/components/admin/SuppliersAndPosPanel";
 import { ExpensesPnlPanel } from "@/components/admin/ExpensesPnlPanel";
+import { OrderPackingStation } from "@/components/admin/OrderPackingStation";
 import type {
   CategoryGroup,
   CategoryItem,
@@ -336,6 +337,7 @@ export default function AdminDashboardPage() {
     markOrderPacked,
     approveDoaClaim,
     updateDoaClaimStatus,
+    toggleDoaSupplierFault,
     upsertReturnRequest,
     updateReturnRequestStatus,
     deleteReturnRequest,
@@ -481,17 +483,8 @@ export default function AdminDashboardPage() {
   const [orderDraftStatus, setOrderDraftStatus] = useState<OrderStatus>("Confirmed");
   const [orderDraftNote, setOrderDraftNote] = useState("");
 
-  // Packing checklist state for orders
-  const [packingChecklist, setPackingChecklist] = useState<Record<string, boolean>>({
-    "Bag size verified": true,
-    "Pure oxygen sealed": true,
-    "Heat / cold pack added": true,
-    "Newspaper wrap + insulated box": false,
-    "Fish fasted 24 hours": true,
-    "Packing photo saved": false,
-  });
-  const [newChecklistItem, setNewChecklistItem] = useState("");
-  const [packingPhotoName, setPackingPhotoName] = useState("pack-SLA-1042.jpg");
+  // Active order loaded in the inline Packing Station
+  const [stationOrderId, setStationOrderId] = useState<string>(orders[0]?.id ?? "");
 
   // Claims & Returns (Return Order Requests) State
   const [returnSearch, setReturnSearch] = useState("");
@@ -3044,14 +3037,30 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 bg-white">
                   <div>
                     <h2 className="text-[16px] font-semibold text-[#0F172A]">
                       Orders &amp; Oxygen Packing Queue ({orders.length})
                     </h2>
                     <p className="text-[12px] text-[#64748B] mt-0.5">
-                      Click any order row to open complete A-to-Z customer, email, phone, address, payment, and item details.
+                      Stock reserved at checkout • Reduced after payment • Invoice auto-created on Confirmed • Click a row or Open Station.
                     </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(["all", "Confirmed", "In packing", "Packed", "Cancelled"] as const).map((pill) => (
+                      <button
+                        key={pill}
+                        type="button"
+                        onClick={() => setOrderStatusFilter(pill)}
+                        className={`h-[30px] px-3 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
+                          orderStatusFilter === pill
+                            ? "glossy-btn-primary text-white"
+                            : "bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0F172A]"
+                        }`}
+                      >
+                        {pill === "all" ? "All" : pill}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -3126,7 +3135,25 @@ export default function AdminDashboardPage() {
                                 <div className="inline-flex items-center gap-1">
                                   <button
                                     type="button"
-                                    onClick={() => setSelectedOrderId(o.id)}
+                                    onClick={() => {
+                                      setStationOrderId(o.id);
+                                      showToast(`Loaded #${o.id} in Packing Station`);
+                                    }}
+                                    className={`inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[8px] text-[12px] font-semibold cursor-pointer ${
+                                      (stationOrderId || orders[0]?.id) === o.id
+                                        ? "bg-[#EFF6FF] border border-[#93C5FD] text-[#2864F0]"
+                                        : "glossy-btn-white border border-[#CBD5E1] text-[#0F172A]"
+                                    }`}
+                                    title="Load order into inline Packing Station"
+                                  >
+                                    <span>Open Station</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setStationOrderId(o.id);
+                                      setSelectedOrderId(o.id);
+                                    }}
                                     className="inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer"
                                     title="View complete order details"
                                   >
@@ -3171,95 +3198,13 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-[16px] font-semibold text-[#0F172A]">
-                    Packing Station Checklist
-                  </h3>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const label = newChecklistItem.trim();
-                      if (!label) return;
-                      setPackingChecklist((prev) => ({ ...prev, [label]: false }));
-                      setNewChecklistItem("");
-                    }}
-                    className="flex items-center gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={newChecklistItem}
-                      onChange={(e) => setNewChecklistItem(e.target.value)}
-                      placeholder="Add checklist step..."
-                      className="h-[34px] rounded-[8px] border border-[#CBD5E1] bg-white px-3 text-[12px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="h-[34px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer"
-                    >
-                      Add
-                    </button>
-                  </form>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {Object.entries(packingChecklist).map(([label, checked]) => (
-                    <div
-                      key={label}
-                      className={`flex items-center justify-between gap-2 p-3.5 rounded-[9px] border text-[13px] font-semibold transition-colors ${
-                        checked
-                          ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1E40AF]"
-                          : "bg-[#F8FAFD] border-[#E2E8F0] text-[#0F172A]"
-                      }`}
-                    >
-                      <label className="flex items-center gap-2.5 flex-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setPackingChecklist((prev) => ({ ...prev, [label]: !prev[label] }))
-                          }
-                          className="accent-[#2864F0]"
-                        />
-                        <span>{label}</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPackingChecklist((prev) => {
-                            const copy = { ...prev };
-                            delete copy[label];
-                            return copy;
-                          })
-                        }
-                        className="text-[#94A3B8] hover:text-[#E54848] cursor-pointer"
-                        title="Remove checklist step"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-[9px] bg-[#F3F5F9] border border-[#E2E8F0]">
-                  <div className="flex items-center gap-2 text-[12px] text-[#64748B]">
-                    <Camera className="w-4 h-4 text-[#2864F0]" />
-                    <span>Packing Photo Evidence: <strong className="text-[#0F172A]">{packingPhotoName}</strong></span>
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]?.name;
-                      if (f) {
-                        setPackingPhotoName(f);
-                        setPackingChecklist((prev) => ({ ...prev, "Packing photo saved": true }));
-                      }
-                    }}
-                    className="text-[12px] text-[#64748B] file:mr-3 file:h-[34px] file:px-3.5 file:rounded-[9px] file:border file:border-[#CBD5E1] file:bg-white file:text-[12px] file:font-semibold file:text-[#0F172A] hover:file:bg-[#EFF6FF] file:cursor-pointer"
-                  />
-                </div>
-              </div>
+              {orders.length > 0 && (
+                <OrderPackingStation
+                  activeOrder={orders.find((o) => o.id === stationOrderId) ?? orders[0]}
+                  onAudit={addAudit}
+                  onSelectOrderModal={(id) => setSelectedOrderId(id)}
+                />
+              )}
             </div>
           )}
 
@@ -3340,6 +3285,24 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
+                {/* Category Return Policy Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {[
+                    { title: "Livestock DOA", rule: "Photo/video in 48h window • Supplier fault tag" },
+                    { title: "Equipment", rule: "Warranty or return per policy" },
+                    { title: "Food & Consumables", rule: "Sealed returns only" },
+                    { title: "Medicines", rule: "Not returnable once opened" },
+                  ].map((policy) => (
+                    <div
+                      key={policy.title}
+                      className="glossy-card rounded-[11px] border border-[#E2E8F0] px-4 py-3 bg-[#F8FAFC]"
+                    >
+                      <span className="block text-[12.5px] font-bold text-[#0F172A]">{policy.title}</span>
+                      <span className="text-[11.5px] text-[#64748B]">{policy.rule}</span>
+                    </div>
+                  ))}
+                </div>
+
                 {/* Live-Arrival DOA Claims Section */}
                 {doaOrders.length > 0 && (
                   <div className="space-y-3">
@@ -3385,13 +3348,35 @@ export default function AdminDashboardPage() {
                                     >
                                       Order #{o.id}
                                     </button>
+                                    {claim.supplierFaultTagged && (
+                                      <span className="px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#E54848] text-[10.5px] font-bold">
+                                        Supplier Fault
+                                      </span>
+                                    )}
                                   </div>
                                   <p className="text-[12.5px] text-[#0F172A] font-semibold truncate mt-0.5">
                                     {o.address.fullName} ({o.address.city})
                                   </p>
-                                  <p className="text-[11.5px] text-[#64748B] truncate">
-                                    Media: {claim.mediaName} • {claim.submittedAt}
-                                  </p>
+                                  <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#64748B] mt-0.5">
+                                    <span>
+                                      Media: {claim.mediaName} • {claim.submittedAt}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        toggleDoaSupplierFault(o.id);
+                                        addAudit(
+                                          `${claim.supplierFaultTagged ? "Cleared" : "Tagged"} Supplier Fault on ${claim.id}`
+                                        );
+                                        showToast(
+                                          `${claim.id}: Supplier fault ${claim.supplierFaultTagged ? "cleared" : "tagged"}`
+                                        );
+                                      }}
+                                      className="text-[#2864F0] font-semibold hover:underline cursor-pointer"
+                                    >
+                                      {claim.supplierFaultTagged ? "Clear Supplier Fault" : "Tag Supplier Fault"}
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                               <span className="font-mono font-bold text-[16px] text-[#0F172A] tabular-nums shrink-0">
@@ -3424,30 +3409,70 @@ export default function AdminDashboardPage() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      updateDoaClaimStatus(o.id, "Approved", "Store Credit", claim.notes);
-                                      addAudit(`Issued Store Credit for ${claim.id} (Order #${o.id})`);
-                                      showToast(`Store Credit Issued for ${claim.id}`);
+                                      updateDoaClaimStatus(
+                                        o.id,
+                                        "Rejected",
+                                        claim.resolution,
+                                        "Rejected per 48-hour DOA verification policy."
+                                      );
+                                      addAudit(`Rejected DOA claim ${claim.id} (Order #${o.id})`);
+                                      showToast(`Rejected ${claim.id}`);
                                     }}
-                                    className="h-[32px] px-3 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer"
+                                    className="h-[32px] px-2.5 rounded-[8px] border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] text-[12px] font-semibold cursor-pointer"
                                   >
-                                    Store Credit
+                                    Reject
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      approveDoaClaim(o.id, false);
-                                      addAudit(`Approved Refund for ${claim.id} (Order #${o.id})`);
-                                      showToast(`Refund Approved for ${claim.id}`);
+                                      updateDoaClaimStatus(o.id, "Approved", "Replacement", claim.notes);
+                                      addAudit(`Dispatched replacement for ${claim.id} (Order #${o.id})`);
+                                      showToast(`Replacement Approved for ${claim.id}`);
+                                    }}
+                                    className="h-[32px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer"
+                                  >
+                                    Replace
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updateDoaClaimStatus(o.id, "Approved", "Store Credit", claim.notes);
+                                      addAudit(`Issued Store Credit for ${claim.id} (Order #${o.id})`);
+                                      showToast(`Store Credit Issued for ${claim.id}`);
+                                    }}
+                                    className="h-[32px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer"
+                                  >
+                                    Credit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      approveDoaClaim(o.id, Boolean(claim.supplierFaultTagged));
+                                      addAudit(`Approved Refund + Credit Note for ${claim.id} (Order #${o.id})`);
+                                      showToast(`Refund + Credit Note issued for ${claim.id}`);
                                     }}
                                     className="h-[32px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer"
                                   >
-                                    Approve Refund
+                                    Refund
                                   </button>
                                 </div>
                               ) : (
-                                <span className="text-[12px] font-semibold text-[#059669]">
-                                  Settled
-                                </span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[12px] font-semibold text-[#059669]">
+                                    Settled
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updateDoaClaimStatus(o.id, "Under Review", claim.resolution, claim.notes);
+                                      addAudit(`Re-opened DOA claim ${claim.id} for review`);
+                                      showToast(`Re-opened ${claim.id} for review`);
+                                    }}
+                                    className="h-[28px] px-2.5 rounded-[7px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[11.5px] font-semibold cursor-pointer"
+                                  >
+                                    Re-open
+                                  </button>
+                                </div>
                               )}
                             </div>
                           </article>

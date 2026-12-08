@@ -106,8 +106,10 @@ interface StoreContextValue {
     orderId: string,
     status: DoaClaim["status"],
     resolution?: DoaClaim["resolution"],
-    notes?: string
+    notes?: string,
+    supplierFaultTagged?: boolean
   ) => void;
+  toggleDoaSupplierFault: (orderId: string) => void;
   deleteDoaClaim: (orderId: string) => void;
   submitReturnRequest: (orderId: string, req: Omit<ReturnRequest, "id" | "submittedAt" | "status">) => void;
   upsertReturnRequest: (orderId: string, req: ReturnRequest) => void;
@@ -1332,6 +1334,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               doaClaim: {
                 ...o.doaClaim,
                 status: "Approved",
+                resolution: "Refund",
                 supplierFaultTagged: supplierFault || o.doaClaim.supplierFaultTagged,
               },
               statusHistory: [
@@ -1609,7 +1612,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     orderId: string,
     status: DoaClaim["status"],
     resolution?: DoaClaim["resolution"],
-    notes?: string
+    notes?: string,
+    supplierFaultTagged?: boolean
   ) => {
     setOrders((prev) => {
       const next: CustomerOrder[] = prev.map((o) =>
@@ -1621,6 +1625,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 status,
                 resolution: resolution ?? o.doaClaim.resolution,
                 notes: notes ?? o.doaClaim.notes,
+                supplierFaultTagged:
+                  supplierFaultTagged !== undefined
+                    ? supplierFaultTagged
+                    : o.doaClaim.supplierFaultTagged,
+              },
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const toggleDoaSupplierFault = (orderId: string) => {
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId && o.doaClaim
+          ? {
+              ...o,
+              doaClaim: {
+                ...o.doaClaim,
+                supplierFaultTagged: !o.doaClaim.supplierFaultTagged,
               },
             }
           : o
@@ -1715,6 +1741,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         deleteOrder,
         upsertDoaClaim,
         updateDoaClaimStatus,
+        toggleDoaSupplierFault,
         deleteDoaClaim,
         submitReturnRequest,
         upsertReturnRequest,
