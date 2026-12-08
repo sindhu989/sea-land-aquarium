@@ -10,7 +10,6 @@ import {
   Menu,
   X,
   ChevronDown,
-  Globe,
   Droplets,
   Home,
   LayoutGrid,
@@ -23,13 +22,11 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { ui } from "@/data/i18n";
-import { formatPaise, getUpgradeTankPlan, tText } from "@/lib/format";
+import { formatPaise, getUpgradeTankPlan } from "@/lib/format";
 import { useStore } from "@/context/StoreContext";
 
 export function Header() {
   const {
-    lang,
-    toggleLang,
     products,
     categories,
     cart,
@@ -59,8 +56,7 @@ export function Header() {
     if (!q) return [];
     return products.filter((p) => {
       const hay = [
-        p.name.en,
-        p.name.te,
+        p.name,
         p.brand,
         p.species?.scientificName ?? "",
         ...p.tags,
@@ -117,9 +113,7 @@ export function Header() {
       <div className="bg-deep-ocean text-white px-4 py-2 text-xs">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           <p className="font-label font-semibold text-white truncate">
-            {lang === "te"
-              ? "₹1,499 పైబడిన ఆర్డర్లపై ఉచిత ఆక్సిజన్-ప్యాక్డ్ లైవ్ డెలివరీ • 100% సజీవ డెలివరీ హామీ"
-              : "Free Oxygen-Packed Live Delivery Across India on Orders Above ₹1,499 • 100% Live Arrival Guarantee"}
+            Free Oxygen-Packed Live Delivery Across India on Orders Above ₹1,499 • 100% Live Arrival Guarantee
           </p>
           <div className="flex items-center gap-3 shrink-0">
             <Link
@@ -127,17 +121,8 @@ export function Header() {
               className="hidden sm:inline-flex items-center gap-1 text-aqua hover:text-white transition font-label font-semibold"
             >
               <Lock className="w-3 h-3" />
-              <span>{ui("navAdmin", lang)}</span>
+              <span>{ui("navAdmin")}</span>
             </Link>
-            <button
-              type="button"
-              onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 bg-sea-green hover:bg-white/20 px-2.5 py-1 rounded-full font-label font-semibold transition cursor-pointer"
-              aria-label="Switch language between English and Telugu"
-            >
-              <Globe className="w-3.5 h-3.5 text-aqua" />
-              <span>{lang === "en" ? "EN | తెలుగు" : "తెలుగు | EN"}</span>
-            </button>
           </div>
         </div>
       </div>
@@ -162,10 +147,10 @@ export function Header() {
                 </span>
                 <span className="flex flex-col">
                   <span className="font-headline font-bold text-lg text-deep-ocean leading-tight">
-                    {ui("brandName", lang)}
+                    {ui("brandName")}
                   </span>
                   <span className="font-body text-xs text-light-on-surface-variant hidden sm:inline">
-                    {lang === "te" ? "మంచినీరు & సముద్రపు అక్వేరియం స్టోర్" : "Freshwater & Marine Store"}
+                    Freshwater &amp; Marine Store
                   </span>
                 </span>
               </Link>
@@ -181,7 +166,7 @@ export function Header() {
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={ui("searchPlaceholder", lang)}
+                  placeholder={ui("searchPlaceholder")}
                   className="w-full rounded-full border border-light-outline-variant bg-light-surface-container-low pl-10 pr-16 py-2 font-body text-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-white focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-aqua transition"
                 />
                 <button
@@ -204,17 +189,17 @@ export function Header() {
                           <Link
                             key={p.id}
                             href={`/product/${p.slug}`}
-                            onClick={() => addRecentSearch(p.name[lang])}
+                            onClick={() => addRecentSearch(p.name)}
                             className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-light-surface-container-low transition"
                           >
                             <img
                               src={p.images[0]}
-                              alt={tText(p.name, lang)}
+                              alt={p.name}
                               className="w-10 h-10 rounded-lg object-cover bg-light-surface-container border border-light-outline-variant"
                             />
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-title font-semibold text-light-on-surface truncate">
-                                {tText(p.name, lang)}
+                                {p.name}
                               </p>
                               <p className="text-xs text-light-on-surface-variant truncate">
                                 {p.brand} {p.species ? `• ${p.species.scientificName}` : ""}
@@ -236,7 +221,7 @@ export function Header() {
                       <div className="flex items-center justify-between px-1 mb-2">
                         <span className="text-xs font-label font-semibold text-light-on-surface-variant flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5" />
-                          {ui("recentSearches", lang)}
+                          {ui("recentSearches")}
                         </span>
                         {recentSearches.length > 0 && (
                           <button
@@ -244,7 +229,7 @@ export function Header() {
                             onClick={clearRecentSearches}
                             className="text-xs text-light-primary hover:underline cursor-pointer"
                           >
-                            {ui("clear", lang)}
+                            {ui("clear")}
                           </button>
                         )}
                       </div>
@@ -286,7 +271,7 @@ export function Header() {
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-secondary-container font-label text-sm font-semibold transition-colors"
               >
                 <User className="w-4 h-4 text-sea-green" />
-                <span>{ui("navAccount", lang)}</span>
+                <span>{ui("navAccount")}</span>
               </Link>
 
               <button
@@ -296,7 +281,7 @@ export function Header() {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-primary text-light-on-primary hover:bg-sea-green transition-colors cursor-pointer"
               >
                 <ShoppingCart className="w-4 h-4" />
-                <span className="font-label text-sm font-semibold hidden sm:inline">{ui("navCart", lang)}</span>
+                <span className="font-label text-sm font-semibold hidden sm:inline">{ui("navCart")}</span>
                 <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-aqua text-deep-ocean font-mono text-xs font-bold tabular-nums">
                   {cartSummary.itemCount}
                 </span>
@@ -313,7 +298,7 @@ export function Header() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={ui("searchPlaceholder", lang)}
+                  placeholder={ui("searchPlaceholder")}
                   className="w-full rounded-full border border-light-outline-variant bg-light-surface-container-low pl-10 pr-16 py-2 text-sm"
                   autoFocus
                 />
@@ -337,7 +322,7 @@ export function Header() {
                     pathname === "/" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"
                   }`}
                 >
-                  {ui("navHome", lang)}
+                  {ui("navHome")}
                 </Link>
               </li>
               <li
@@ -350,7 +335,7 @@ export function Header() {
                   onClick={() => setMegaMenuOpen((v) => !v)}
                   className="inline-flex items-center gap-1 font-label font-semibold text-light-on-surface-variant hover:text-light-primary cursor-pointer"
                 >
-                  <span>{ui("navCategories", lang)}</span>
+                  <span>{ui("navCategories")}</span>
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
                 {megaMenuOpen && (
@@ -368,7 +353,7 @@ export function Header() {
                                 onClick={() => setMegaMenuOpen(false)}
                                 className="block px-2.5 py-1.5 rounded-lg hover:bg-light-surface-container-low text-sm font-label font-semibold text-light-on-surface"
                               >
-                                {tText(cat.name, lang)}
+                                {cat.name}
                               </Link>
                             </li>
                           ))}
@@ -386,7 +371,7 @@ export function Header() {
                                 onClick={() => setMegaMenuOpen(false)}
                                 className="block px-2.5 py-1.5 rounded-lg hover:bg-light-surface-container-low text-sm font-label font-semibold text-light-on-surface"
                               >
-                                {tText(cat.name, lang)}
+                                {cat.name}
                               </Link>
                             </li>
                           ))}
@@ -404,7 +389,7 @@ export function Header() {
                                 onClick={() => setMegaMenuOpen(false)}
                                 className="block px-2.5 py-1.5 rounded-lg hover:bg-light-surface-container-low text-sm font-label font-semibold text-light-on-surface"
                               >
-                                {tText(cat.name, lang)}
+                                {cat.name}
                               </Link>
                             </li>
                           ))}
@@ -420,9 +405,9 @@ export function Header() {
               <li><Link href="/shop?category=filters-pumps" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">Filters &amp; Equipment</Link></li>
               <li><Link href="/tank-builder" className={`font-label font-semibold transition-colors ${pathname === "/tank-builder" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>Tank Builder</Link></li>
               <li><Link href="/disease-identifier" className={`font-label font-semibold transition-colors ${pathname === "/disease-identifier" ? "text-light-primary" : "text-light-on-surface-variant hover:text-light-primary"}`}>Disease ID</Link></li>
-              <li><Link href="/learn" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navLearn", lang)}</Link></li>
-              <li><Link href="/calculators" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navCalculators", lang)}</Link></li>
-              <li><Link href="/help" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navHelp", lang)}</Link></li>
+              <li><Link href="/learn" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navLearn")}</Link></li>
+              <li><Link href="/calculators" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navCalculators")}</Link></li>
+              <li><Link href="/help" className="font-label font-semibold text-light-on-surface-variant hover:text-light-primary transition-colors">{ui("navHelp")}</Link></li>
             </ul>
 
             <Link
@@ -442,7 +427,7 @@ export function Header() {
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileDrawerOpen(false)} />
           <div className="relative w-80 max-w-[85vw] bg-white h-full overflow-y-auto p-5 shadow-2xl z-10 flex flex-col">
             <div className="flex items-center justify-between pb-4 border-b border-light-outline-variant">
-              <span className="font-headline font-bold text-lg text-deep-ocean">{ui("brandName", lang)}</span>
+              <span className="font-headline font-bold text-lg text-deep-ocean">{ui("brandName")}</span>
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
@@ -454,16 +439,16 @@ export function Header() {
 
             <div className="py-4 grid grid-cols-2 gap-2">
               {[
-                { href: "/", label: ui("navHome", lang) },
-                { href: "/shop", label: ui("navShop", lang) },
+                { href: "/", label: ui("navHome") },
+                { href: "/shop", label: ui("navShop") },
                 { href: "/tank-builder", label: "Tank Builder" },
                 { href: "/disease-identifier", label: "Disease Identifier" },
-                { href: "/learn", label: ui("navLearn", lang) },
-                { href: "/calculators", label: ui("navCalculators", lang) },
-                { href: "/help", label: ui("navHelp", lang) },
-                { href: "/account", label: ui("navAccount", lang) },
-                { href: "/cart", label: ui("navCart", lang) },
-                { href: "/admin", label: ui("navAdmin", lang) },
+                { href: "/learn", label: ui("navLearn") },
+                { href: "/calculators", label: ui("navCalculators") },
+                { href: "/help", label: ui("navHelp") },
+                { href: "/account", label: ui("navAccount") },
+                { href: "/cart", label: ui("navCart") },
+                { href: "/admin", label: ui("navAdmin") },
               ].map((item) => (
                 <Link
                   key={item.href}
@@ -488,7 +473,7 @@ export function Header() {
                     onClick={() => setMobileDrawerOpen(false)}
                     className="block px-3 py-1.5 rounded-lg text-sm text-light-on-surface-variant hover:bg-light-surface-container-low"
                   >
-                    {tText(cat.name, lang)}
+                    {cat.name}
                   </Link>
                 ))}
               </div>
@@ -582,14 +567,14 @@ export function Header() {
                     >
                       <img
                         src={prod.images[0]}
-                        alt={tText(prod.name, lang)}
+                        alt={prod.name}
                         className="w-20 h-20 rounded-md object-cover shrink-0 bg-white"
                       />
                       <div className="flex-1 flex flex-col justify-between min-w-0">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-title font-semibold text-sm text-light-on-surface truncate">
-                              {tText(prod.name, lang)}
+                              {prod.name}
                             </p>
                             <p className="text-xs text-light-on-surface-variant">{variant.label}</p>
                             <span className="font-mono text-xs font-semibold text-deep-ocean tabular-nums">
@@ -681,7 +666,7 @@ export function Header() {
           }`}
         >
           <Home className="w-5 h-5" />
-          <span>{ui("navHome", lang)}</span>
+          <span>{ui("navHome")}</span>
         </Link>
         <button
           type="button"
@@ -689,7 +674,7 @@ export function Header() {
           className="flex flex-col items-center gap-0.5 text-[11px] font-label font-semibold px-2 py-1 rounded-lg text-light-on-surface-variant"
         >
           <LayoutGrid className="w-5 h-5" />
-          <span>{ui("navCategories", lang)}</span>
+          <span>{ui("navCategories")}</span>
         </button>
         <button
           type="button"
@@ -715,7 +700,7 @@ export function Header() {
               {cartSummary.itemCount}
             </span>
           )}
-          <span>{ui("navCart", lang)}</span>
+          <span>{ui("navCart")}</span>
         </button>
         <Link
           href="/account"
@@ -724,7 +709,7 @@ export function Header() {
           }`}
         >
           <User className="w-5 h-5" />
-          <span>{ui("navAccount", lang)}</span>
+          <span>{ui("navAccount")}</span>
         </Link>
       </div>
 

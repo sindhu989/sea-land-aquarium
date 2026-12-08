@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { FAQ_ITEMS, PACKING_STEPS, POLICIES_SUMMARY } from "@/data/guides";
 import { useStore } from "@/context/StoreContext";
-import { tText } from "@/lib/format";
 
 type HelpTab = "chat" | "notifications";
 
@@ -41,7 +40,7 @@ interface AlertItem {
 }
 
 export default function HelpPage() {
-  const { lang, profile, orders, myAquariums, showToast } = useStore();
+  const { profile, orders, myAquariums, showToast } = useStore();
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [activeTab, setActiveTab] = useState<HelpTab>("chat");
 
@@ -456,12 +455,12 @@ export default function HelpPage() {
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {PACKING_STEPS.map((step, idx) => (
-              <div key={step.title.en} className="bg-white rounded-2xl border border-[#BEC9C6] p-5 space-y-2">
+              <div key={step.title} className="bg-white rounded-2xl border border-[#BEC9C6] p-5 space-y-2">
                 <span className="inline-flex w-8 h-8 rounded-xl bg-[#123E46] text-[#B5DED7] font-extrabold text-sm items-center justify-center">
                   {idx + 1}
                 </span>
-                <h3 className="font-bold text-sm text-[#123E46]">{tText(step.title, lang)}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">{tText(step.detail, lang)}</p>
+                <h3 className="font-bold text-sm text-[#123E46]">{step.title}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{step.detail}</p>
               </div>
             ))}
           </div>
@@ -480,18 +479,18 @@ export default function HelpPage() {
             {FAQ_ITEMS.map((item, idx) => {
               const open = openFaqIdx === idx;
               return (
-                <div key={item.q.en} className="bg-white rounded-2xl border border-[#BEC9C6] overflow-hidden">
+                <div key={item.q} className="bg-white rounded-2xl border border-[#BEC9C6] overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setOpenFaqIdx(open ? null : idx)}
                     className="w-full text-left px-5 py-4 flex items-center justify-between gap-3 font-bold text-sm sm:text-base text-[#123E46] cursor-pointer"
                   >
-                    <span>{tText(item.q, lang)}</span>
+                    <span>{item.q}</span>
                     <ChevronDown className={`w-4 h-4 shrink-0 transition ${open ? "rotate-180" : ""}`} />
                   </button>
                   {open && (
                     <div className="px-5 pb-4 text-sm text-slate-600 leading-relaxed border-t border-[#E8F1EF] pt-3">
-                      {tText(item.a, lang)}
+                      {item.a}
                     </div>
                   )}
                 </div>

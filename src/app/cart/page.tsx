@@ -11,14 +11,13 @@ import {
   ShoppingBag,
   ShieldCheck,
 } from "lucide-react";
-import { COUPONS } from "@/data/products";
 import { useStore } from "@/context/StoreContext";
-import { formatPaise, getUpgradeTankPlan, tText } from "@/lib/format";
+import { formatPaise, getUpgradeTankPlan } from "@/lib/format";
 
 export default function CartPage() {
   const {
-    lang,
     products,
+    coupons,
     cart,
     savedForLater,
     cartSummary,
@@ -60,7 +59,7 @@ export default function CartPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#123E46]">
-            {lang === "te" ? "మీ షాపింగ్ కార్ట్" : "Your Shopping Cart"}
+            Your Shopping Cart
           </h1>
           <p className="text-sm text-slate-500">
             {cartSummary.itemCount} item(s) • Prices &amp; live batch availability checked in real time
@@ -132,7 +131,7 @@ export default function CartPage() {
                   >
                     <img
                       src={prod.images[0]}
-                      alt={tText(prod.name, lang)}
+                      alt={prod.name}
                       className="w-full h-full object-cover"
                     />
                   </Link>
@@ -142,7 +141,7 @@ export default function CartPage() {
                       <div>
                         <Link href={`/product/${prod.slug}`}>
                           <h3 className="font-bold text-[#123E46] hover:text-[#004E47]">
-                            {tText(prod.name, lang)}
+                            {prod.name}
                           </h3>
                         </Link>
                         <p className="text-xs text-slate-500 mt-0.5">
@@ -229,7 +228,10 @@ export default function CartPage() {
               </div>
               {appliedCouponCode && (
                 <div className="flex items-center justify-between text-xs bg-emerald-50 text-emerald-800 px-3 py-2 rounded-xl">
-                  <span>Applied: <strong>{appliedCouponCode}</strong> ({COUPONS[appliedCouponCode]?.label})</span>
+                  <span>
+                    Applied: <strong>{appliedCouponCode}</strong> (
+                    {coupons.find((c) => c.code === appliedCouponCode)?.title ?? "Discount Applied"})
+                  </span>
                   <button type="button" onClick={removeCoupon} className="underline font-bold cursor-pointer">
                     Remove
                   </button>
@@ -313,12 +315,12 @@ export default function CartPage() {
                 >
                   <img
                     src={prod.images[0]}
-                    alt={tText(prod.name, lang)}
+                    alt={prod.name}
                     className="w-16 h-16 rounded-xl object-cover bg-[#F0F6F5]"
                   />
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-sm text-[#123E46] truncate">
-                      {tText(prod.name, lang)}
+                      {prod.name}
                     </p>
                     <p className="text-xs text-slate-500">
                       {variant.label} • {formatPaise(variant.pricePaise)}

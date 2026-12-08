@@ -1,15 +1,16 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type {
   CartItem,
   CategoryItem,
   CategorySlug,
+  CouponRule,
   CustomerAddress,
   CustomerOrder,
   DoaClaim,
-  Language,
   MediaLibraryItem,
+  OrderStatus,
   PaymentMethod,
   Product,
   ReturnRequest,
@@ -17,7 +18,7 @@ import type {
   WishlistGroup,
 } from "@/types/aquarium";
 import { CATEGORIES as INITIAL_CATEGORIES } from "@/data/categories";
-import { COUPONS, PRODUCTS as INITIAL_PRODUCTS } from "@/data/products";
+import { PRODUCTS as INITIAL_PRODUCTS } from "@/data/products";
 
 interface UserProfile {
   isLoggedIn: boolean;
@@ -26,11 +27,15 @@ interface UserProfile {
   email: string;
 }
 
-interface StoreContextValue {
-  lang: Language;
-  setLang: (lang: Language) => void;
-  toggleLang: () => void;
+export interface CouponEvalResult {
+  valid: boolean;
+  discountPaise: number;
+  freePacking: boolean;
+  eligibleSubtotalPaise: number;
+  reason: string;
+}
 
+interface StoreContextValue {
   recentSearches: string[];
   addRecentSearch: (q: string) => void;
   clearRecentSearches: () => void;
@@ -47,6 +52,11 @@ interface StoreContextValue {
   applyCoupon: (code: string) => { ok: boolean; message: string };
   removeCoupon: () => void;
   clearCart: () => void;
+  evaluateCoupon: (
+    code: string,
+    customItems?: { product: Product; lineTotalPaise: number }[],
+    isFirstOrder?: boolean
+  ) => CouponEvalResult;
 
   cartSummary: {
     itemCount: number;
@@ -88,22 +98,161 @@ interface StoreContextValue {
   submitDoaClaim: (orderId: string, claim: Omit<DoaClaim, "id" | "submittedAt" | "status">) => void;
   approveDoaClaim: (orderId: string, supplierFault?: boolean) => void;
   markOrderPacked: (orderId: string) => void;
+  createAdminOrder: (order: CustomerOrder) => void;
+  updateOrderStatus: (orderId: string, status: OrderStatus, note?: string) => void;
+  deleteOrder: (orderId: string) => void;
+  upsertDoaClaim: (orderId: string, claim: DoaClaim) => void;
+  updateDoaClaimStatus: (
+    orderId: string,
+    status: DoaClaim["status"],
+    resolution?: DoaClaim["resolution"],
+    notes?: string
+  ) => void;
+  deleteDoaClaim: (orderId: string) => void;
   submitReturnRequest: (orderId: string, req: Omit<ReturnRequest, "id" | "submittedAt" | "status">) => void;
+  upsertReturnRequest: (orderId: string, req: ReturnRequest) => void;
+  updateReturnRequestStatus: (
+    orderId: string,
+    status: ReturnRequest["status"],
+    adminNotes?: string
+  ) => void;
+  deleteReturnRequest: (orderId: string) => void;
   reorderToCart: (orderId: string) => void;
 
   products: Product[];
   categories: CategoryItem[];
   mediaLibrary: MediaLibraryItem[];
+  coupons: CouponRule[];
   upsertProduct: (product: Product) => void;
   deleteProduct: (productId: string) => void;
   updateProductImage: (productId: string, imageUrl: string) => void;
   updateCategoryImage: (slug: CategorySlug, imageUrl: string) => void;
   addCategory: (cat: CategoryItem) => void;
+  upsertCategory: (cat: CategoryItem, originalSlug?: CategorySlug) => void;
+  deleteCategory: (slug: CategorySlug) => void;
   addMediaItem: (item: { name: string; url: string; categoryHint?: string }) => MediaLibraryItem;
+  updateMediaItem: (id: string, patch: { name?: string; categoryHint?: string; url?: string }) => void;
+  deleteMediaItem: (id: string) => void;
+  upsertCoupon: (coupon: CouponRule) => void;
+  deleteCoupon: (id: string) => void;
+  toggleCouponActive: (id: string) => void;
 
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
+
+const INITIAL_COUPONS: CouponRule[] = [
+  {
+    id: "cpn-sealand10",
+    code: "SEALAND10",
+    title: "Storewide 10% Aquarist Welcome",
+    description: "10% off up to ₹500 on orders above ₹500 across all categories.",
+    discountType: "percentage",
+    discountValue: 10,
+    maxDiscountRupees: 500,
+    minOrderRupees: 500,
+    scopeType: "all",
+    categorySlugs: [],
+    productIds: [],
+    excludeLiveAnimals: false,
+    firstOrderOnly: false,
+    autoApply: false,
+    usageLimit: 500,
+    perCustomerLimit: 2,
+    usedCount: 112,
+    validFrom: "2026-01-01",
+    validUntil: "2027-12-31",
+    active: true,
+  },
+  {
+    id: "cpn-newfish15",
+    code: "NEWFISH15",
+    title: "First Order 15% Livestock & Gear",
+    description: "15% off up to ₹750 for first-time customers on carts ₹999+.",
+    discountType: "percentage",
+    discountValue: 15,
+    maxDiscountRupees: 750,
+    minOrderRupees: 999,
+    scopeType: "all",
+    categorySlugs: [],
+    productIds: [],
+    excludeLiveAnimals: false,
+    firstOrderOnly: true,
+    autoApply: false,
+    usageLimit: 250,
+    perCustomerLimit: 1,
+    usedCount: 49,
+    validFrom: "2026-01-01",
+    validUntil: "2027-12-31",
+    active: true,
+  },
+  {
+    id: "cpn-aquascape15",
+    code: "AQUASCAPE15",
+    title: "15% Off Plants, Lighting & Hardscape",
+    description: "Category-scoped discount on Aquatic Plants, Lighting, and Substrate & Decor.",
+    discountType: "percentage",
+    discountValue: 15,
+    maxDiscountRupees: 1000,
+    minOrderRupees: 1500,
+    scopeType: "categories",
+    categorySlugs: ["aquatic-plants", "lighting", "substrate-decor"],
+    productIds: [],
+    excludeLiveAnimals: true,
+    firstOrderOnly: false,
+    autoApply: false,
+    usageLimit: 200,
+    perCustomerLimit: 3,
+    usedCount: 68,
+    validFrom: "2026-06-01",
+    validUntil: "2027-06-30",
+    active: true,
+  },
+  {
+    id: "cpn-starter500",
+    code: "STARTER500",
+    title: "Flat ₹500 Off Nano Starter Kits",
+    description: "Product-specific flat discount on Planted Nano 45L Rimless Starter Kits.",
+    discountType: "flat",
+    discountValue: 500,
+    maxDiscountRupees: 500,
+    minOrderRupees: 2500,
+    scopeType: "products",
+    categorySlugs: [],
+    productIds: ["prod-rimless-starter-kit"],
+    excludeLiveAnimals: false,
+    firstOrderOnly: false,
+    autoApply: false,
+    usageLimit: 100,
+    perCustomerLimit: 1,
+    usedCount: 42,
+    validFrom: "2026-06-01",
+    validUntil: "2027-06-30",
+    active: true,
+  },
+  {
+    id: "cpn-freeoxygen",
+    code: "FREEOXYGEN",
+    title: "Free Insulated Live Oxygen Packing",
+    description: "Waives ₹85 insulated live-arrival oxygen box fee on orders ₹1,200+.",
+    discountType: "free_shipping",
+    discountValue: 85,
+    maxDiscountRupees: 85,
+    minOrderRupees: 1200,
+    scopeType: "all",
+    categorySlugs: [],
+    productIds: [],
+    excludeLiveAnimals: false,
+    firstOrderOnly: false,
+    autoApply: true,
+    usageLimit: 0,
+    perCustomerLimit: 5,
+    usedCount: 119,
+    validFrom: "2026-01-01",
+    validUntil: "2027-12-31",
+    active: true,
+  },
+];
 
 const INITIAL_MEDIA_LIBRARY: MediaLibraryItem[] = [
   { id: "media-hero", name: "Planted Aquascape Hero", url: "/images/hero-aquascape.jpg", categoryHint: "Aquascaping", addedAt: "2026-04-01" },
@@ -189,12 +338,13 @@ const INITIAL_ORDERS: CustomerOrder[] = [
     status: "Delivered",
     hasLiveAnimal: true,
     paymentMethod: "UPI",
+    customerEmail: "karthik.rao@example.in",
     address: INITIAL_ADDRESSES[0],
     items: [
       {
         productId: "prod-betta-halfmoon",
         variantId: "var-betta-m",
-        name: { en: "Sapphire Coral Halfmoon Betta (Male)", te: "నీలపు-పగడపు హాఫ్‌మూన్ బెట్టా (మగ)" },
+        name: "Sapphire Coral Halfmoon Betta (Male)",
         variantLabel: "Medium (2.2 in)",
         sku: "SLA-FWBETTA-001-M",
         quantity: 1,
@@ -206,7 +356,7 @@ const INITIAL_ORDERS: CustomerOrder[] = [
       {
         productId: "prod-fish-food-pellets",
         variantId: "var-food-50",
-        name: { en: "ColorBoost Spirulina & Krill Micro-Pellets", te: "కలర్‌బూస్ట్ స్పిరులినా & క్రిల్ చేపల ఆహారం" },
+        name: "ColorBoost Spirulina & Krill Micro-Pellets",
         variantLabel: "50g Pack",
         sku: "SLA-FD50-014-1",
         quantity: 1,
@@ -237,13 +387,15 @@ const INITIAL_ORDERS: CustomerOrder[] = [
     status: "Confirmed",
     hasLiveAnimal: false,
     paymentMethod: "Card (Razorpay)",
+    customerEmail: "karthik.rao@example.in",
+    appliedCouponCode: "SEALAND10",
     address: INITIAL_ADDRESSES[1],
     orderNote: "Please include wall-bracket manual inside box.",
     items: [
       {
         productId: "prod-wrgb-led",
         variantId: "var-led-45",
-        name: { en: "LumenScaper WRGB Smart Planted LED", te: "ల్యూమెన్‌స్కేపర్ WRGB ప్లాంటెడ్ LED లైట్" },
+        name: "LumenScaper WRGB Smart Planted LED",
         variantLabel: "45 cm (24W)",
         sku: "SLA-LED45-010-1",
         quantity: 1,
@@ -270,12 +422,13 @@ const INITIAL_ORDERS: CustomerOrder[] = [
     status: "In packing",
     hasLiveAnimal: true,
     paymentMethod: "UPI",
+    customerEmail: "karthik.rao@example.in",
     address: INITIAL_ADDRESSES[0],
     items: [
       {
         productId: "prod-neon-tetra",
         variantId: "var-neon-6",
-        name: { en: "Neon Tetra School (Pack of 6)", te: "నియాన్ టెట్రా గుంపు (6 చేపలు)" },
+        name: "Neon Tetra School (Pack of 6)",
         variantLabel: "Pack of 6",
         sku: "SLA-FWNEON-002-6",
         quantity: 2,
@@ -308,7 +461,7 @@ const INITIAL_ORDERS: CustomerOrder[] = [
       {
         productId: "prod-neon-tetra",
         variantId: "var-neon-6",
-        name: { en: "Neon Tetra School (2 DOA)", te: "నియాన్ టెట్రా గుంపు" },
+        name: "Neon Tetra School (2 DOA)",
         variantLabel: "Pack of 6",
         sku: "SLA-FWNEON-002-6",
         quantity: 1,
@@ -350,7 +503,7 @@ const INITIAL_ORDERS: CustomerOrder[] = [
       {
         productId: "prod-red-cherry-shrimp",
         variantId: "var-rcs-10",
-        name: { en: "Fire Red Cherry Shrimp (1 DOA)", te: "ఫైర్ రెడ్ చెర్రీ రొయ్యలు" },
+        name: "Fire Red Cherry Shrimp (1 DOA)",
         variantLabel: "Colony of 10",
         sku: "SLA-FWRCS-005-10",
         quantity: 1,
@@ -380,10 +533,142 @@ const INITIAL_ORDERS: CustomerOrder[] = [
       claimAmountPaise: 10000,
     },
   },
+  {
+    id: "SLA-1038",
+    invoiceNumber: "SLA/2026-27/000138",
+    createdAt: "2026-12-04T16:45:00+05:30",
+    status: "Returned",
+    hasLiveAnimal: false,
+    paymentMethod: "Card (Razorpay)",
+    customerEmail: "priya.nair@aquastudio.in",
+    address: {
+      id: "addr-1038",
+      label: "Studio",
+      fullName: "Priya Nair",
+      phone: "+91 98451 67210",
+      line1: "No. 24, 12th Main Road, Indiranagar",
+      line2: "Opposite HDFC Bank",
+      city: "Bengaluru",
+      state: "Karnataka",
+      pincode: "560038",
+      isDefault: false,
+    },
+    orderNote: "Need bracket mount compatible with 8mm glass.",
+    items: [
+      {
+        productId: "prod-wrgb-led",
+        variantId: "var-led-45",
+        name: "LumenScaper WRGB Smart Planted LED",
+        variantLabel: "45 cm (24W)",
+        sku: "SLA-LED45-010-1",
+        quantity: 1,
+        unitPricePaise: 279900,
+        isLiveAnimal: false,
+        isMedicine: false,
+        image: "/images/cat-lighting.svg",
+      },
+    ],
+    subtotalPaise: 279900,
+    discountPaise: 0,
+    gstPaise: 50382,
+    packingChargePaise: 0,
+    totalPaise: 330282,
+    statusHistory: [
+      { status: "Placed", at: "2026-12-04 16:45", by: "Customer" },
+      { status: "Delivered", at: "2026-12-05 14:20", by: "Courier Partner" },
+      { status: "Returned", at: "2026-12-06 10:15", by: "Customer Return Portal" },
+    ],
+    returnRequest: {
+      id: "RET-201",
+      submittedAt: "2026-12-06 10:15",
+      reason: "Light unit bracket does not fit 12mm custom rimless wall; unused box sealed.",
+      status: "Requested",
+      photoName: "return-led-box-SLA-1038.jpg",
+      refundAmountPaise: 330282,
+      adminNotes: "Awaiting pickup verification.",
+    },
+  },
+  {
+    id: "SLA-1037",
+    invoiceNumber: "SLA/2026-27/000137",
+    createdAt: "2026-12-03T12:10:00+05:30",
+    status: "Returned",
+    hasLiveAnimal: false,
+    paymentMethod: "Net Banking",
+    customerEmail: "rohan.deshmukh@gmail.com",
+    address: {
+      id: "addr-1037",
+      label: "Home",
+      fullName: "Rohan Deshmukh",
+      phone: "+91 97650 33891",
+      line1: "B-304, Pearl Gardens, Kothrud",
+      city: "Pune",
+      state: "Maharashtra",
+      pincode: "411038",
+      isDefault: false,
+    },
+    items: [
+      {
+        productId: "prod-rimless-starter-kit",
+        variantId: "var-kit-45l",
+        name: "Sea Land 45L Ultra-Clear Rimless Starter Kit",
+        variantLabel: "45L Standard Kit",
+        sku: "SLA-KIT45-018-1",
+        quantity: 1,
+        unitPricePaise: 499900,
+        isLiveAnimal: false,
+        isMedicine: false,
+        image: "/images/cat-tanks.svg",
+      },
+    ],
+    subtotalPaise: 499900,
+    discountPaise: 50000,
+    gstPaise: 80982,
+    packingChargePaise: 0,
+    totalPaise: 530882,
+    statusHistory: [
+      { status: "Placed", at: "2026-12-03 12:10", by: "Customer" },
+      { status: "Delivered", at: "2026-12-04 18:05", by: "Courier Partner" },
+      { status: "Returned", at: "2026-12-05 09:50", by: "Customer Return Portal" },
+    ],
+    returnRequest: {
+      id: "RET-202",
+      submittedAt: "2026-12-05 09:50",
+      reason: "Customer ordered 45L kit by mistake and wants upgrade to 60L rimless tank.",
+      status: "Approved",
+      photoName: "return-kit-SLA-1037.jpg",
+      refundAmountPaise: 530882,
+      adminNotes: "Pickup scheduled via BlueDart reverse logistics.",
+    },
+  },
 ];
 
+const asText = (v: unknown): string =>
+  typeof v === "string"
+    ? v
+    : v && typeof v === "object" && "en" in v
+    ? String((v as { en: unknown }).en ?? "")
+    : "";
+
+const normalizeProducts = (items: Product[]): Product[] =>
+  items.map((p) => ({
+    ...p,
+    name: asText(p.name),
+    shortDesc: asText(p.shortDesc),
+    longDesc: asText(p.longDesc),
+    species: p.species ? { ...p.species, commonName: asText(p.species.commonName) } : undefined,
+  }));
+
+const normalizeCategories = (items: CategoryItem[]): CategoryItem[] =>
+  items.map((c) => ({ ...c, name: asText(c.name), description: asText(c.description) }));
+
+const normalizeOrders = (items: CustomerOrder[]): CustomerOrder[] =>
+  items.map((o) => ({
+    ...o,
+    items: o.items.map((it) => ({ ...it, name: asText(it.name) })),
+  }));
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLang] = useState<Language>("en");
   const [recentSearches, setRecentSearches] = useState<string[]>([
     "Halfmoon Betta",
     "Neon Tetra",
@@ -419,24 +704,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [categories, setCategories] = useState<CategoryItem[]>(INITIAL_CATEGORIES);
   const [mediaLibrary, setMediaLibrary] = useState<MediaLibraryItem[]>(INITIAL_MEDIA_LIBRARY);
+  const [coupons, setCoupons] = useState<CouponRule[]>(INITIAL_COUPONS);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        const savedLang = window.localStorage.getItem("sla_lang");
-        if (savedLang === "en" || savedLang === "te") setLang(savedLang);
+        window.localStorage.removeItem("sla_lang");
         const savedSearch = window.localStorage.getItem("sla_recent_searches");
         if (savedSearch) setRecentSearches(JSON.parse(savedSearch));
         const savedProducts = window.localStorage.getItem("sla_products_v1");
         if (savedProducts) {
           const parsed = JSON.parse(savedProducts);
-          if (Array.isArray(parsed) && parsed.length > 0) setProducts(parsed);
+          if (Array.isArray(parsed) && parsed.length > 0) setProducts(normalizeProducts(parsed));
         }
         const savedCats = window.localStorage.getItem("sla_categories_v1");
         if (savedCats) {
           const parsed = JSON.parse(savedCats);
-          if (Array.isArray(parsed) && parsed.length > 0) setCategories(parsed);
+          if (Array.isArray(parsed) && parsed.length > 0) setCategories(normalizeCategories(parsed));
         }
         const savedMedia = window.localStorage.getItem("sla_media_v1");
         if (savedMedia) {
@@ -446,7 +731,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const savedOrders = window.localStorage.getItem("sla_orders_v1");
         if (savedOrders) {
           const parsed = JSON.parse(savedOrders);
-          if (Array.isArray(parsed) && parsed.length > 0) setOrders(parsed);
+          if (Array.isArray(parsed) && parsed.length > 0) setOrders(normalizeOrders(parsed));
+        }
+        const savedCoupons = window.localStorage.getItem("sla_coupons_v1");
+        if (savedCoupons) {
+          const parsed = JSON.parse(savedCoupons);
+          if (Array.isArray(parsed)) setCoupons(parsed);
         }
       } catch {
         // ignore localStorage read errors
@@ -456,13 +746,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       try {
         if (e.key === "sla_products_v1" && e.newValue) {
-          setProducts(JSON.parse(e.newValue));
+          setProducts(normalizeProducts(JSON.parse(e.newValue)));
         } else if (e.key === "sla_categories_v1" && e.newValue) {
-          setCategories(JSON.parse(e.newValue));
+          setCategories(normalizeCategories(JSON.parse(e.newValue)));
         } else if (e.key === "sla_media_v1" && e.newValue) {
           setMediaLibrary(JSON.parse(e.newValue));
         } else if (e.key === "sla_orders_v1" && e.newValue) {
-          setOrders(JSON.parse(e.newValue));
+          setOrders(normalizeOrders(JSON.parse(e.newValue)));
+        } else if (e.key === "sla_coupons_v1" && e.newValue) {
+          setCoupons(JSON.parse(e.newValue));
         }
       } catch {
         // ignore parse errors
@@ -474,15 +766,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
-
-  const handleSetLang = (next: Language) => {
-    setLang(next);
-    try {
-      window.localStorage.setItem("sla_lang", next);
-    } catch {
-      // ignore
-    }
-  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -537,7 +820,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
       ];
     });
-    showToast(`${prod.name[lang]} (${variant.label}) added to cart`);
+    showToast(`${prod.name} (${variant.label}) added to cart`);
   };
 
   const updateCartQty = (productId: string, variantId: string, qty: number) => {
@@ -583,6 +866,150 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSavedForLater((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
   };
 
+  const evaluateCoupon = useCallback((
+    code: string,
+    customItems?: { product: Product; lineTotalPaise: number }[],
+    isFirstOrder?: boolean
+  ): CouponEvalResult => {
+    const normalized = code.trim().toUpperCase();
+    const coupon = coupons.find((c) => c.code.toUpperCase() === normalized);
+    if (!coupon) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason: "Coupon code not found.",
+      };
+    }
+    if (!coupon.active) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason: `Coupon ${coupon.code} is currently paused.`,
+      };
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (coupon.validFrom && today < coupon.validFrom) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason: `Coupon ${coupon.code} starts on ${coupon.validFrom}.`,
+      };
+    }
+    if (coupon.validUntil && today > coupon.validUntil) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason: `Coupon ${coupon.code} expired on ${coupon.validUntil}.`,
+      };
+    }
+    if (coupon.usageLimit > 0 && coupon.usedCount >= coupon.usageLimit) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason: `Coupon ${coupon.code} has reached its redemption limit.`,
+      };
+    }
+
+    const effectiveFirstOrder = isFirstOrder ?? orders.length === 0;
+    if (coupon.firstOrderOnly && !effectiveFirstOrder) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason: `Coupon ${coupon.code} is valid only on first orders.`,
+      };
+    }
+
+    const lineEntries =
+      customItems ??
+      cart
+        .map((item) => {
+          const prod = products.find((p) => p.id === item.productId);
+          const variant = prod?.variants.find((v) => v.id === item.variantId);
+          if (!prod || !variant) return null;
+          return { product: prod, lineTotalPaise: variant.pricePaise * item.quantity };
+        })
+        .filter((x): x is { product: Product; lineTotalPaise: number } => Boolean(x));
+
+    const totalCartPaise = lineEntries.reduce((s, x) => s + x.lineTotalPaise, 0);
+    const minOrderPaise = coupon.minOrderRupees * 100;
+    if (totalCartPaise < minOrderPaise) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason: `Add ₹${Math.ceil((minOrderPaise - totalCartPaise) / 100)} more to reach the ₹${coupon.minOrderRupees} minimum order.`,
+      };
+    }
+
+    const eligibleLines = lineEntries.filter(({ product }) => {
+      if (coupon.excludeLiveAnimals && product.flags.isLiveAnimal) return false;
+      if (coupon.scopeType === "categories") {
+        return coupon.categorySlugs.includes(product.category);
+      }
+      if (coupon.scopeType === "products") {
+        return coupon.productIds.includes(product.id);
+      }
+      return true;
+    });
+
+    const eligibleSubtotalPaise = eligibleLines.reduce((s, x) => s + x.lineTotalPaise, 0);
+    if (eligibleSubtotalPaise <= 0) {
+      return {
+        valid: false,
+        discountPaise: 0,
+        freePacking: false,
+        eligibleSubtotalPaise: 0,
+        reason:
+          coupon.scopeType === "categories"
+            ? `No items in cart match eligible categories (${coupon.categorySlugs.join(", ")}).`
+            : coupon.scopeType === "products"
+            ? "No eligible products in cart for this coupon."
+            : "No eligible non-livestock items in cart for this coupon.",
+      };
+    }
+
+    if (coupon.discountType === "free_shipping") {
+      return {
+        valid: true,
+        discountPaise: 0,
+        freePacking: true,
+        eligibleSubtotalPaise,
+        reason: `${coupon.title} applied — live packing fee waived`,
+      };
+    }
+
+    let discountPaise = 0;
+    if (coupon.discountType === "percentage") {
+      discountPaise = Math.round((eligibleSubtotalPaise * coupon.discountValue) / 100);
+      if (coupon.maxDiscountRupees > 0) {
+        discountPaise = Math.min(discountPaise, coupon.maxDiscountRupees * 100);
+      }
+    } else if (coupon.discountType === "flat") {
+      discountPaise = Math.min(eligibleSubtotalPaise, coupon.discountValue * 100);
+    }
+
+    return {
+      valid: true,
+      discountPaise,
+      freePacking: false,
+      eligibleSubtotalPaise,
+      reason: `${coupon.title} applied (-₹${Math.round(discountPaise / 100)})`,
+    };
+  }, [coupons, orders.length, cart, products]);
+
   const cartSummary = useMemo(() => {
     let itemCount = 0;
     let subtotalPaise = 0;
@@ -610,14 +1037,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (item.unitPricePaiseAtAdd !== variant.pricePaise) {
-        warnings.push(`Price updated for ${prod.name.en} since added to cart.`);
+        warnings.push(`Price updated for ${prod.name} since added to cart.`);
       }
       if (variant.stock <= 3) {
-        warnings.push(`Low batch stock: Only ${variant.stock} left for ${prod.name.en} (${variant.label}).`);
+        warnings.push(`Low batch stock: Only ${variant.stock} left for ${prod.name} (${variant.label}).`);
       }
     }
 
-    // Tank size compatibility check (PDF Page 6: "fish needs a bigger tank than the one in the cart")
     const referenceTankLitres = largestTankInCartLitres > 0 ? largestTankInCartLitres : largestSavedTankLitres;
     if (referenceTankLitres > 0) {
       for (const item of cart) {
@@ -628,7 +1054,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ? `the ${largestTankInCartLitres}L tank in your cart`
               : `your saved ${largestSavedTankLitres}L tank in MyAquariums`;
           warnings.push(
-            `Tank size warning: ${prod.name.en} requires at least ${prod.species.minTankLitres}L, which is larger than ${sourceLabel}.`
+            `Tank size warning: ${prod.name} requires at least ${prod.species.minTankLitres}L, which is larger than ${sourceLabel}.`
           );
         }
       }
@@ -639,14 +1065,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
 
     let discountPaise = 0;
-    if (appliedCouponCode && COUPONS[appliedCouponCode]) {
-      const c = COUPONS[appliedCouponCode];
-      if (subtotalPaise >= c.minOrderPaise) {
-        discountPaise = Math.min(Math.round((subtotalPaise * c.percentOff) / 100), c.maxDiscountPaise);
+    let freePacking = false;
+    const activeCode =
+      appliedCouponCode ??
+      coupons.find((c) => c.active && c.autoApply && subtotalPaise >= c.minOrderRupees * 100)?.code ??
+      null;
+    if (activeCode) {
+      const res = evaluateCoupon(activeCode);
+      if (res.valid) {
+        discountPaise = res.discountPaise;
+        freePacking = res.freePacking;
       }
     }
 
-    // Compute GST per product line proportionally after discount
     const discountRatio = subtotalPaise > 0 ? (subtotalPaise - discountPaise) / subtotalPaise : 1;
     for (const item of cart) {
       const prod = products.find((p) => p.id === item.productId);
@@ -656,7 +1087,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       gstPaise += Math.round((lineAfterDisc * prod.gstRatePercent) / 100);
     }
 
-    const packingChargePaise = hasLiveAnimal ? 8500 : 0;
+    const packingChargePaise = hasLiveAnimal && !freePacking ? 8500 : 0;
     const totalPaise = Math.max(0, subtotalPaise - discountPaise + gstPaise + packingChargePaise);
 
     return {
@@ -670,23 +1101,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       hasLiveAnimal,
       warnings,
     };
-  }, [cart, appliedCouponCode, myAquariums, products]);
+  }, [cart, appliedCouponCode, myAquariums, products, coupons, evaluateCoupon]);
 
   const applyCoupon = (code: string) => {
     const normalized = code.trim().toUpperCase();
-    const coupon = COUPONS[normalized];
-    if (!coupon) {
-      return { ok: false, message: "Invalid coupon. Try SEALAND10 or NEWFISH15." };
-    }
-    if (cartSummary.subtotalPaise < coupon.minOrderPaise) {
-      return {
-        ok: false,
-        message: `Add ₹${Math.ceil((coupon.minOrderPaise - cartSummary.subtotalPaise) / 100)} more to use ${normalized}.`,
-      };
+    const res = evaluateCoupon(normalized);
+    if (!res.valid) {
+      return { ok: false, message: res.reason };
     }
     setAppliedCouponCode(normalized);
     showToast(`Coupon ${normalized} applied!`);
-    return { ok: true, message: `Applied ${coupon.label}` };
+    return { ok: true, message: res.reason };
   };
 
   const removeCoupon = () => setAppliedCouponCode(null);
@@ -805,6 +1230,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       status: "Confirmed",
       hasLiveAnimal: cartSummary.hasLiveAnimal,
       paymentMethod,
+      customerEmail: profile.email || "customer@sealand.in",
+      appliedCouponCode: appliedCouponCode || undefined,
       address,
       orderNote,
       items,
@@ -925,8 +1352,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     req: Omit<ReturnRequest, "id" | "submittedAt" | "status">
   ) => {
     const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
-    setOrders((prev) =>
-      prev.map((o) =>
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
         o.id === orderId
           ? {
               ...o,
@@ -936,13 +1363,72 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 id: `RET-${Math.floor(100 + Math.random() * 900)}`,
                 submittedAt: shortTime,
                 status: "Requested",
+                refundAmountPaise: o.totalPaise,
               },
               statusHistory: [...o.statusHistory, { status: "Returned", at: shortTime, by: "Customer" }],
             }
           : o
-      )
-    );
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
     showToast(`Return request submitted for ${orderId}`);
+  };
+
+  const upsertReturnRequest = (orderId: string, req: ReturnRequest) => {
+    const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: "Returned",
+              returnRequest: req,
+              statusHistory: o.returnRequest
+                ? o.statusHistory
+                : [...o.statusHistory, { status: "Returned", at: shortTime, by: "Admin Return Portal" }],
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const updateReturnRequestStatus = (
+    orderId: string,
+    status: ReturnRequest["status"],
+    adminNotes?: string
+  ) => {
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId && o.returnRequest
+          ? {
+              ...o,
+              returnRequest: {
+                ...o.returnRequest,
+                status,
+                adminNotes: adminNotes !== undefined ? adminNotes : o.returnRequest.adminNotes,
+              },
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const deleteReturnRequest = (orderId: string) => {
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const rest = { ...o };
+        delete rest.returnRequest;
+        return rest;
+      });
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
   };
 
   const reorderToCart = (orderId: string) => {
@@ -1006,6 +1492,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const upsertCategory = (cat: CategoryItem, originalSlug?: CategorySlug) => {
+    setCategories((prev) => {
+      const targetSlug = originalSlug ?? cat.slug;
+      const exists = prev.some((c) => c.slug === targetSlug);
+      const next = exists
+        ? prev.map((c) => (c.slug === targetSlug ? cat : c))
+        : [...prev, cat];
+      persistCatalogKey("sla_categories_v1", next);
+      return next;
+    });
+  };
+
+  const deleteCategory = (slug: CategorySlug) => {
+    setCategories((prev) => {
+      const next = prev.filter((c) => c.slug !== slug);
+      persistCatalogKey("sla_categories_v1", next);
+      return next;
+    });
+  };
+
   const addMediaItem = (item: { name: string; url: string; categoryHint?: string }) => {
     const newItem: MediaLibraryItem = {
       id: `media-${Date.now()}`,
@@ -1022,12 +1528,151 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return newItem;
   };
 
+  const updateMediaItem = (
+    id: string,
+    patch: { name?: string; categoryHint?: string; url?: string }
+  ) => {
+    setMediaLibrary((prev) => {
+      const next = prev.map((m) => (m.id === id ? { ...m, ...patch } : m));
+      persistCatalogKey("sla_media_v1", next);
+      return next;
+    });
+  };
+
+  const deleteMediaItem = (id: string) => {
+    setMediaLibrary((prev) => {
+      const next = prev.filter((m) => m.id !== id);
+      persistCatalogKey("sla_media_v1", next);
+      return next;
+    });
+  };
+
+  const createAdminOrder = (order: CustomerOrder) => {
+    setOrders((prev) => {
+      const next = [order, ...prev];
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const updateOrderStatus = (orderId: string, status: OrderStatus, note?: string) => {
+    const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status,
+              orderNote: note !== undefined ? note : o.orderNote,
+              statusHistory: [
+                ...o.statusHistory,
+                { status, at: shortTime, by: "Admin Update" },
+              ],
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const deleteOrder = (orderId: string) => {
+    setOrders((prev) => {
+      const next = prev.filter((o) => o.id !== orderId);
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const upsertDoaClaim = (orderId: string, claim: DoaClaim) => {
+    const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: "DOA claimed",
+              doaClaim: claim,
+              statusHistory: [
+                ...o.statusHistory,
+                { status: "DOA claimed", at: shortTime, by: "Admin DOA Update" },
+              ],
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const updateDoaClaimStatus = (
+    orderId: string,
+    status: DoaClaim["status"],
+    resolution?: DoaClaim["resolution"],
+    notes?: string
+  ) => {
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) =>
+        o.id === orderId && o.doaClaim
+          ? {
+              ...o,
+              doaClaim: {
+                ...o.doaClaim,
+                status,
+                resolution: resolution ?? o.doaClaim.resolution,
+                notes: notes ?? o.doaClaim.notes,
+              },
+            }
+          : o
+      );
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const deleteDoaClaim = (orderId: string) => {
+    setOrders((prev) => {
+      const next: CustomerOrder[] = prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const rest = { ...o };
+        delete rest.doaClaim;
+        return rest;
+      });
+      persistCatalogKey("sla_orders_v1", next);
+      return next;
+    });
+  };
+
+  const upsertCoupon = (coupon: CouponRule) => {
+    setCoupons((prev) => {
+      const exists = prev.some((c) => c.id === coupon.id);
+      const next = exists
+        ? prev.map((c) => (c.id === coupon.id ? coupon : c))
+        : [coupon, ...prev];
+      persistCatalogKey("sla_coupons_v1", next);
+      return next;
+    });
+  };
+
+  const deleteCoupon = (id: string) => {
+    setCoupons((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      persistCatalogKey("sla_coupons_v1", next);
+      return next;
+    });
+  };
+
+  const toggleCouponActive = (id: string) => {
+    setCoupons((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, active: !c.active } : c));
+      persistCatalogKey("sla_coupons_v1", next);
+      return next;
+    });
+  };
+
   return (
     <StoreContext.Provider
       value={{
-        lang,
-        setLang: handleSetLang,
-        toggleLang: () => handleSetLang(lang === "en" ? "te" : "en"),
         recentSearches,
         addRecentSearch,
         clearRecentSearches,
@@ -1043,6 +1688,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         applyCoupon,
         removeCoupon,
         clearCart,
+        evaluateCoupon,
         cartSummary,
         profile,
         loginWithOtp,
@@ -1064,17 +1710,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         submitDoaClaim,
         approveDoaClaim,
         markOrderPacked,
+        createAdminOrder,
+        updateOrderStatus,
+        deleteOrder,
+        upsertDoaClaim,
+        updateDoaClaimStatus,
+        deleteDoaClaim,
         submitReturnRequest,
+        upsertReturnRequest,
+        updateReturnRequestStatus,
+        deleteReturnRequest,
         reorderToCart,
         products,
         categories,
         mediaLibrary,
+        coupons,
         upsertProduct,
         deleteProduct,
         updateProductImage,
         updateCategoryImage,
         addCategory,
+        upsertCategory,
+        deleteCategory,
         addMediaItem,
+        updateMediaItem,
+        deleteMediaItem,
+        upsertCoupon,
+        deleteCoupon,
+        toggleCouponActive,
         toastMessage,
         showToast,
       }}

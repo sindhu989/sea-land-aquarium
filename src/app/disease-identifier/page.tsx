@@ -11,7 +11,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { formatPaise, tText } from "@/lib/format";
+import { formatPaise } from "@/lib/format";
 
 type SymptomKey = "all" | "spots" | "fins" | "fuzz" | "gills" | "bloat";
 
@@ -95,7 +95,7 @@ const CONDITIONS: FishCondition[] = [
 ];
 
 export default function DiseaseIdentifierPage() {
-  const { lang, products, addToCart, showToast } = useStore();
+  const { products, addToCart, showToast } = useStore();
   const [activeSymptom, setActiveSymptom] = useState<SymptomKey>("all");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -123,9 +123,7 @@ export default function DiseaseIdentifierPage() {
                 <span>Symptom-to-Treatment Guide</span>
               </span>
               <h1 className="font-headline font-bold text-2xl sm:text-[34px] text-[#191C1C] leading-tight">
-                {lang === "te"
-                  ? "చేపల వ్యాధి గుర్తింపు & చికిత్స గైడ్"
-                  : "Aquarium Fish Disease Identifier"}
+                Aquarium Fish Disease Identifier
               </h1>
               <p className="font-body text-sm sm:text-base text-[#3F4947] max-w-2xl">
                 Select the symptoms you observe to identify likely fish conditions, immediate quarantine steps, and verified water-care hardware or treatments.
@@ -291,7 +289,7 @@ export default function DiseaseIdentifierPage() {
                           href={`/product/${prod.slug}`}
                           className="font-label text-xs font-semibold text-[#17675F] hover:underline leading-snug"
                         >
-                          {tText(prod.name, lang)} ({variant.label})
+                          {prod.name} ({variant.label})
                         </Link>
                         <span className="font-mono font-bold text-base text-[#123E46] shrink-0 tabular-nums">
                           {formatPaise(variant.pricePaise)}
@@ -301,7 +299,7 @@ export default function DiseaseIdentifierPage() {
                         type="button"
                         onClick={() => {
                           addToCart(prod.id, variant.id, 1);
-                          showToast(`Added "${prod.name.en}" to cart`);
+                          showToast(`Added "${prod.name}" to cart`);
                         }}
                         className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white font-label text-xs font-semibold transition-colors cursor-pointer"
                       >

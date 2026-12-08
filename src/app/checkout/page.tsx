@@ -16,11 +16,10 @@ import {
 } from "lucide-react";
 import type { PaymentMethod } from "@/types/aquarium";
 import { useStore } from "@/context/StoreContext";
-import { formatPaise, tText } from "@/lib/format";
+import { formatPaise } from "@/lib/format";
 
 export default function CheckoutPage() {
   const {
-    lang,
     products,
     profile,
     loginWithOtp,
@@ -401,7 +400,7 @@ export default function CheckoutPage() {
                 <div key={`${item.productId}-${item.variantId}`} className="flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
                     <p className="font-semibold text-[#123E46] truncate">
-                      {item.quantity}× {tText(prod.name, lang)}
+                      {item.quantity}× {prod.name}
                     </p>
                     <p className="text-slate-500">{variant.label}</p>
                   </div>

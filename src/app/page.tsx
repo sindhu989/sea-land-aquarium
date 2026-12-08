@@ -17,12 +17,12 @@ import {
   ShoppingCart,
 } from "lucide-react";
 import { ui } from "@/data/i18n";
-import { formatPaise, tText } from "@/lib/format";
+import { formatPaise } from "@/lib/format";
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/ProductCard";
 
 export default function HomePage() {
-  const { lang, products, categories, addToCart, showToast } = useStore();
+  const { products, categories, addToCart, showToast } = useStore();
 
   const [showAllCats, setShowAllCats] = useState(false);
   const [inlineSearch, setInlineSearch] = useState("");
@@ -41,7 +41,7 @@ export default function HomePage() {
       if (inlineCategory !== "all" && p.category !== inlineCategory) return false;
       if (inlineInStockOnly && p.variants.every((v) => v.stock <= 0)) return false;
       if (q) {
-        const hay = [p.name.en, p.name.te, p.brand, p.category, ...p.tags].join(" ").toLowerCase();
+        const hay = [p.name, p.brand, p.category, ...p.tags].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -81,21 +81,15 @@ export default function HomePage() {
           <div className="max-w-2xl bg-deep-ocean/85 border border-aqua/25 rounded-3xl p-6 sm:p-8 flex flex-col gap-4 backdrop-blur-xs">
             <span className="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-aqua text-deep-ocean font-label text-xs font-semibold">
               <ShieldCheck className="w-4 h-4" />
-              <span>
-                {lang === "te"
-                  ? "క్వారంటైన్ పూర్తయిన చేపలు & అక్వేరియం పరికరాలు"
-                  : "Quarantined Livestock & Precision Gear"}
-              </span>
+              <span>Quarantined Livestock &amp; Precision Gear</span>
             </span>
 
             <h1 className="font-display font-bold text-3xl sm:text-5xl text-white tracking-tight leading-[1.12]">
-              {lang === "te" ? ui("heroTitle", lang) : "Discover Your Underwater World"}
+              Discover Your Underwater World
             </h1>
 
             <p className="font-body text-base text-aqua leading-relaxed max-w-prose">
-              {lang === "te"
-                ? ui("heroSubtitle", lang)
-                : "Bring home vibrant freshwater and marine fish, lush live aquatic plants, and rimless glass aquariums crafted for thriving underwater ecosystems."}
+              Bring home vibrant freshwater and marine fish, lush live aquatic plants, and rimless glass aquariums crafted for thriving underwater ecosystems.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -103,14 +97,14 @@ export default function HomePage() {
                 href="/shop"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-aqua text-deep-ocean hover:bg-white font-label text-sm font-semibold transition-colors"
               >
-                <span>{lang === "te" ? ui("exploreCatalog", lang) : "Shop Now"}</span>
+                <span>Shop Now</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <a
                 href="#starter-kits"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-aqua text-white hover:bg-sea-green font-label text-sm font-semibold transition-colors"
               >
-                <span>{ui("starterKitsCta", lang)}</span>
+                <span>{ui("starterKitsCta")}</span>
               </a>
             </div>
           </div>
@@ -122,7 +116,7 @@ export default function HomePage() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <h2 className="font-headline font-bold text-2xl sm:text-[34px] text-light-on-surface leading-tight">
-              {lang === "te" ? ui("allCategories", lang) : "Shop by Categories"}
+              Shop by Categories
             </h2>
             <p className="font-body text-sm text-light-on-surface-variant mt-1">
               Explore curated livestock, live plants, and equipment across all 17 categories.
@@ -166,17 +160,17 @@ export default function HomePage() {
                 <div className="w-full h-32 overflow-hidden bg-light-surface-container">
                   <img
                     src={cat.image}
-                    alt={tText(cat.name, lang)}
+                    alt={cat.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>
                 <div className="p-3.5 flex flex-col gap-0.5">
                   <h3 className="font-title font-semibold text-sm text-light-on-surface line-clamp-1">
-                    {tText(cat.name, lang)}
+                    {cat.name}
                   </h3>
                   <p className="font-body text-xs text-light-on-surface-variant line-clamp-1">
                     <span className="font-mono font-semibold text-sea-green">{catCount}</span>{" "}
-                    {catCount === 1 ? "item" : "items"} • {tText(cat.description, lang)}
+                    {catCount === 1 ? "item" : "items"} • {cat.description}
                   </p>
                 </div>
               </button>
@@ -233,7 +227,7 @@ export default function HomePage() {
                 <option value="all">All {categories.length} Categories</option>
                 {categories.map((c) => (
                   <option key={c.slug} value={c.slug}>
-                    {tText(c.name, lang)}
+                    {c.name}
                   </option>
                 ))}
               </select>
@@ -304,7 +298,7 @@ export default function HomePage() {
       <section id="fresh-arrivals" className="max-w-7xl mx-auto px-4 lg:px-6 py-12">
         <div className="mb-8">
           <h2 className="font-headline font-bold text-2xl sm:text-[34px] text-light-on-surface">
-            {ui("freshArrivals", lang)}
+            {ui("freshArrivals")}
           </h2>
           <p className="font-body text-sm text-light-on-surface-variant mt-1">
             Newly quarantined fish, tissue-cultured plants, and latest aquascaping gear.
@@ -322,7 +316,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 lg:px-6">
           <div className="mb-8">
             <h2 className="font-headline font-bold text-2xl sm:text-[34px] text-light-on-surface">
-              {ui("bestSellers", lang)}
+              {ui("bestSellers")}
             </h2>
             <p className="font-body text-sm text-light-on-surface-variant mt-1">
               Customer-favorite species, nutrition, and filtration trusted by Indian aquarists.
@@ -385,14 +379,14 @@ export default function HomePage() {
                 Beginner Aquarium Starter Kits
               </h2>
               <p className="font-body text-sm text-light-on-surface-variant leading-relaxed">
-                Start your first tank with confidence. Each kit includes an ultra-clear glass aquarium, whisper-quiet filtration, full-spectrum LED light, water conditioner, and bilingual cycling guide.
+                Start your first tank with confidence. Each kit includes an ultra-clear glass aquarium, whisper-quiet filtration, full-spectrum LED light, water conditioner, and cycling guide.
               </p>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-light-on-surface">
                 {[
                   "45L Rimless Low-Iron Tank",
                   "Silent Hang-On Filter",
                   "14W WRGB Planted LED",
-                  "Free Cycling Guide (EN/తెలుగు)",
+                  "Free Tank Cycling Guide",
                 ].map((pt) => (
                   <li key={pt} className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-sea-green shrink-0" />
@@ -451,7 +445,7 @@ export default function HomePage() {
             {
               icon: Headset,
               title: "Aquarist Guidance",
-              desc: "Get bilingual EN/తెలుగు guides, tank volume calculators, and tank-size cart warnings.",
+              desc: "Get detailed care guides, tank volume calculators, and tank-size cart warnings.",
             },
             {
               icon: Truck,

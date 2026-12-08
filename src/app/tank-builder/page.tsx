@@ -11,7 +11,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { formatPaise, tText } from "@/lib/format";
+import { formatPaise } from "@/lib/format";
 import type { Product, ProductVariant } from "@/types/aquarium";
 
 type TankSizeKey = "nano" | "standard" | "showpiece";
@@ -121,7 +121,7 @@ function resolveVariant(
 }
 
 export default function TankBuilderPage() {
-  const { lang, products, addToCart, showToast } = useStore();
+  const { products, addToCart, showToast } = useStore();
   const [selectedSize, setSelectedSize] = useState<TankSizeKey>("standard");
   const [selectedStyle, setSelectedStyle] = useState<HabitatStyleKey>("planted");
   const [kitAdded, setKitAdded] = useState(false);
@@ -200,9 +200,7 @@ export default function TankBuilderPage() {
                 <span>Custom Aquarium Configurator</span>
               </span>
               <h1 className="font-headline font-bold text-2xl sm:text-[34px] text-[#191C1C] leading-tight">
-                {lang === "te"
-                  ? "ఒకే క్లిక్‌తో మీ పూర్తి అక్వేరియం కిట్ నిర్మించండి"
-                  : "Build Your Complete Tank Kit in One Click"}
+                Build Your Complete Tank Kit in One Click
               </h1>
               <p className="font-body text-sm sm:text-base text-[#3F4947] max-w-2xl">
                 Pick your tank size and habitat style — we automatically match compatible filtration, WRGB lighting, substrate, and livestock with a 12% full-kit bundle breakdown.
@@ -349,7 +347,7 @@ export default function TankBuilderPage() {
                     href={`/product/${item.product.slug}`}
                     className="font-body text-sm font-medium text-[#191C1C] hover:text-[#004E47] truncate block"
                   >
-                    {tText(item.product.name, lang)} ({item.variant.label})
+                    {item.product.name} ({item.variant.label})
                   </Link>
                 </div>
                 <span className="font-mono text-xs font-bold text-[#123E46] shrink-0 tabular-nums">

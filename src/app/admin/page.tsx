@@ -9,21 +9,16 @@ import {
   Boxes,
   ClipboardCheck,
   IndianRupee,
-  FileEdit,
   Settings,
-  ArrowLeft,
-  Bell,
   Download,
   Search,
   CheckCircle2,
   AlertTriangle,
   ShieldCheck,
-  Skull,
   Camera,
   Printer,
   Images,
   FolderKanban,
-  PlusCircle,
   UploadCloud,
   Pencil,
   Trash2,
@@ -34,64 +29,47 @@ import {
   ExternalLink,
   Menu,
   RotateCcw,
-  Users,
-  UserPlus,
   Tag,
   BarChart3,
+  Eye,
+  Mail,
+  Phone,
+  MapPin,
+  CreditCard,
+  Calendar,
+  FileText,
 } from "lucide-react";
 import {
   INITIAL_AUDIT_LOG,
-  INITIAL_LIVESTOCK_BATCHES,
   INITIAL_STOCK_MOVEMENTS,
-  SUPPLIERS_LIST,
 } from "@/data/adminMock";
 import { useStore } from "@/context/StoreContext";
 import { formatPaise } from "@/lib/format";
+import { CouponManager } from "@/components/admin/CouponManager";
 import type {
   CategoryGroup,
   CategoryItem,
   CategorySlug,
-  LivestockBatch,
+  CustomerOrder,
+  MediaLibraryItem,
+  OrderStatus,
+  PaymentMethod,
   Product,
+  ReturnRequest,
 } from "@/types/aquarium";
 
 type AdminMenu =
-  | "products"
-  | "media"
-  | "categories"
   | "dashboard"
-  | "livestock"
+  | "products"
+  | "categories"
+  | "media"
+  | "inventory"
   | "orders"
   | "doa"
-  | "inventory"
   | "finance"
-  | "marketing"
   | "analytics"
-  | "content"
+  | "coupons"
   | "settings";
-
-type StaffRole = "Super Admin" | "Livestock Manager" | "Packer" | "Finance Manager";
-
-const ROLE_ALLOWED_MENUS: Record<StaffRole, AdminMenu[]> = {
-  "Super Admin": [
-    "products",
-    "media",
-    "categories",
-    "dashboard",
-    "livestock",
-    "orders",
-    "doa",
-    "inventory",
-    "finance",
-    "marketing",
-    "analytics",
-    "content",
-    "settings",
-  ],
-  "Livestock Manager": ["products", "media", "categories", "dashboard", "livestock", "doa", "inventory", "marketing", "analytics"],
-  Packer: ["dashboard", "orders", "inventory"],
-  "Finance Manager": ["finance", "orders", "doa", "dashboard", "analytics"],
-};
 
 function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {
   const escape = (val: string | number) => `"${String(val).replace(/"/g, '""')}"`;
@@ -117,21 +95,21 @@ function getAvailabilityMeta(totalStock: number) {
   if (totalStock <= 0) {
     return {
       label: "Out of Stock",
-      pillClass: "bg-[#FFDAD6] text-[#93000A] border border-[#FFB4AB]",
-      dotClass: "bg-[#BA1A1A]",
+      pillClass: "bg-[#FEE2E2] text-[#E54848] border border-[#FECACA]",
+      dotClass: "bg-[#E54848]",
     };
   }
   if (totalStock <= 4) {
     return {
       label: "Low Stock",
-      pillClass: "bg-[#FFDBCF] text-[#52220F] border border-[#F3BFA8]",
-      dotClass: "bg-[#884C36]",
+      pillClass: "bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]",
+      dotClass: "bg-[#E99A27]",
     };
   }
   return {
     label: "In Stock",
-    pillClass: "bg-[#C9E6E0] text-[#004E47] border border-[#A6D4CA]",
-    dotClass: "bg-[#17675F]",
+    pillClass: "bg-[#EFF6FF] text-[#2864F0] border border-[#BFDBFE]",
+    dotClass: "bg-[#2864F0]",
   };
 }
 
@@ -144,8 +122,7 @@ interface ImageTargetState {
 
 interface ProductFormState {
   editingId: string | null;
-  nameEn: string;
-  nameTe: string;
+  name: string;
   brand: string;
   category: CategorySlug;
   availability: "In Stock" | "Low Stock" | "Out of Stock";
@@ -153,63 +130,83 @@ interface ProductFormState {
   priceRupees: number;
   mrpRupees: number;
   spec: string;
+  longDesc: string;
+  gstRatePercent: number;
   sku: string;
   imageUrl: string;
   isLiveAnimal: boolean;
 }
 
+interface GstInvoiceRow {
+  id: string;
+  customer: string;
+  taxable: number;
+  gst: number;
+  total: number;
+  status: "Pending Review" | "Verified";
+}
+
+interface PayoutRow {
+  id: string;
+  date: string;
+  gross: number;
+  fee: number;
+  net: number;
+  status: "Pending Recon" | "Reconciled";
+}
+
+interface CreditNoteRow {
+  id: string;
+  order: string;
+  reason: string;
+  amount: number;
+  status: "Approved" | "Settled";
+}
+
 const VIEW_TITLES: Record<AdminMenu, { title: string; subtitle: string }> = {
+  dashboard: {
+    title: "Dashboard",
+    subtitle: "Daily revenue, packing queue, coupon performance, and low-stock monitoring.",
+  },
   products: {
-    title: "Product & Image Manager",
-    subtitle: "Manage Sea Land Aquarium catalog items, pricing, availability, and product imagery.",
+    title: "Products & Images",
+    subtitle: "Full CRUD for Sea Land Aquarium catalog items, pricing, stock, and product imagery.",
+  },
+  categories: {
+    title: "Categories",
+    subtitle: "Create, edit, and organize storefront categories and cover photography.",
   },
   media: {
     title: "Media Library",
-    subtitle: "Storefront photos and illustrations ready to assign to products or categories.",
-  },
-  categories: {
-    title: "Category Management",
-    subtitle: "Organize storefront departments and assign category cover photos.",
-  },
-  dashboard: {
-    title: "Staff Executive Dashboard",
-    subtitle: "Daily revenue, quarantine gate, packing queue, and low-stock monitoring.",
-  },
-  livestock: {
-    title: "Livestock, Orders & DOA",
-    subtitle: "Manage 14-day quarantine batches, oxygen-packed order dispatch, and Dead-on-Arrival claims.",
+    subtitle: "Upload, edit, and manage storefront photos across products and categories.",
   },
   inventory: {
-    title: "Inventory & Suppliers",
-    subtitle: "Track SKU stock thresholds, aquaculture breeder partners, and incoming purchase orders.",
+    title: "Inventory Management",
+    subtitle: "Search all listed products, select any variant SKU, and update stock quantities.",
   },
   orders: {
-    title: "Orders & Oxygen Packing",
-    subtitle: "Manage oxygen-packed order dispatch, checklist verification, and box photo evidence.",
+    title: "Orders & Packing",
+    subtitle: "Click any order to view complete A-to-Z customer, email, address, payment, and item details.",
   },
   doa: {
-    title: "DOA Claims & Refunds",
-    subtitle: "Review unboxing videos/photos and approve Dead-on-Arrival refunds or replacements.",
+    title: "Claims & Returns",
+    subtitle: "Review, approve, reject, or resolve customer return order requests.",
   },
   finance: {
-    title: "GST & Financial Ledger",
-    subtitle: "Track HSN tax slabs across livestock and hardware, Razorpay settlements, and DOA credit notes.",
-  },
-  marketing: {
-    title: "Marketing & CRM",
-    subtitle: "Manage storefront promo codes, hobbyist customer segments, and automated quarantine restock alerts.",
+    title: "GST & Financial Management",
+    subtitle: "Full ledger CRUD for GST invoices, Razorpay settlements, and DOA credit notes.",
   },
   analytics: {
     title: "Analytics & Reports",
-    subtitle: "Monitor category revenue, quarantine survival rates, and storefront conversion across India.",
+    subtitle: "Monitor category revenue, transit DOA telemetry, and storefront conversion.",
   },
-  content: {
-    title: "Bilingual Content Editor (EN / తెలుగు)",
-    subtitle: "Manage side-by-side English and Telugu storefront messaging.",
+  coupons: {
+    title: "Coupon Management",
+    subtitle: "Create and test category, product, and storewide coupon discount rules.",
   },
   settings: {
-    title: "Staff & Permissions",
-    subtitle: "Manage team accounts, role-based access across store modules, and security audit logs.",
+    title: "Settings & Audit",
+    subtitle: "Manage store configuration, feature switches, and admin audit logs.",
   },
 };
 
@@ -218,86 +215,72 @@ export default function AdminDashboardPage() {
     products,
     categories,
     mediaLibrary,
+    coupons,
     upsertProduct,
     deleteProduct,
     updateProductImage,
     updateCategoryImage,
-    addCategory,
+    upsertCategory,
+    deleteCategory,
     addMediaItem,
+    updateMediaItem,
+    deleteMediaItem,
     orders,
+    createAdminOrder,
+    updateOrderStatus,
+    deleteOrder,
     markOrderPacked,
-    approveDoaClaim,
+    upsertReturnRequest,
+    updateReturnRequestStatus,
+    deleteReturnRequest,
     toastMessage,
     showToast,
   } = useStore();
 
-  const [role, setRole] = useState<StaffRole>("Super Admin");
-  const [activeMenu, setActiveMenu] = useState<AdminMenu>("products");
+  const [activeMenu, setActiveMenu] = useState<AdminMenu>("dashboard");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [liveAlertSound, setLiveAlertSound] = useState(true);
+  const [availabilityFilter, setAvailabilityFilter] = useState<string>("all");
 
-  const [batches, setBatches] = useState<LivestockBatch[]>(INITIAL_LIVESTOCK_BATCHES);
   const [movements, setMovements] = useState(INITIAL_STOCK_MOVEMENTS);
   const [auditLog, setAuditLog] = useState(INITIAL_AUDIT_LOG);
 
-  // Inventory & Suppliers state (Stitch Admin Inventory screen)
-  const [invTab, setInvTab] = useState<"stock" | "suppliers" | "pos">("stock");
-  const [stockFilter, setStockFilter] = useState<"all" | "low">("all");
-  const [purchaseOrders, setPurchaseOrders] = useState([
-    {
-      id: "PO-2026-041",
-      supplier: "Sea Land Hardware Studio",
-      items: "12 units (OptiClear 60P, Heaters)",
-      totalRupees: 38400,
-      eta: "10 Dec 2026",
-      status: "In Transit" as "In Transit" | "Pending Dispatch" | "Received",
-    },
-    {
-      id: "PO-2026-040",
-      supplier: "Chennai Aqua Breeders",
-      items: "18 units (WRGB LEDs, Anubias Cups)",
-      totalRupees: 46250,
-      eta: "08 Dec 2026",
-      status: "Pending Dispatch" as "In Transit" | "Pending Dispatch" | "Received",
-    },
-    {
-      id: "PO-2026-039",
-      supplier: "Kaveri Ornamental Farms",
-      items: "140 livestock (Cardinal Tetra, Shrimp)",
-      totalRupees: 21800,
-      eta: "05 Dec 2026",
-      status: "Received" as "In Transit" | "Pending Dispatch" | "Received",
-    },
-  ]);
+  // Inventory Management state
+  const [stockFilter, setStockFilter] = useState<"all" | "healthy" | "low" | "out">("all");
+  const [invCategoryFilter, setInvCategoryFilter] = useState<string>("all");
+  const [invSearch, setInvSearch] = useState("");
+  const [selectedSkuKey, setSelectedSkuKey] = useState<string>(
+    products[0]?.variants[0] ? `${products[0].id}::${products[0].variants[0].id}` : ""
+  );
+  const [quickStockQty, setQuickStockQty] = useState<number>(products[0]?.variants[0]?.stock ?? 0);
+  const [quickStockNote, setQuickStockNote] = useState("Inventory stock count updated by Admin");
 
-  // Finance & GST Ledger state (Stitch Admin GST Financials screen)
+  // Finance & GST Ledger state
   const [finTab, setFinTab] = useState<"gst" | "payouts" | "refunds">("gst");
-  const [gstInvoices, setGstInvoices] = useState([
-    { id: "INV-26-1042", customer: "Arjun Menon • Kerala", taxable: 8490, gst: 1528, total: 10018, status: "Pending Review" as "Pending Review" | "Verified" },
-    { id: "INV-26-1041", customer: "Priya Nair • Karnataka", taxable: 4250, gst: 510, total: 4760, status: "Pending Review" as "Pending Review" | "Verified" },
-    { id: "INV-26-1040", customer: "Rohan Verma • Maharashtra", taxable: 2680, gst: 0, total: 2680, status: "Verified" as "Pending Review" | "Verified" },
-    { id: "INV-26-1039", customer: "Ananya Iyer • Tamil Nadu", taxable: 12400, gst: 2232, total: 14632, status: "Verified" as "Pending Review" | "Verified" },
+  const [gstInvoices, setGstInvoices] = useState<GstInvoiceRow[]>([
+    { id: "INV-26-1042", customer: "Arjun Menon • Kerala", taxable: 8490, gst: 1528, total: 10018, status: "Pending Review" },
+    { id: "INV-26-1041", customer: "Priya Nair • Karnataka", taxable: 4250, gst: 510, total: 4760, status: "Pending Review" },
+    { id: "INV-26-1040", customer: "Rohan Verma • Maharashtra", taxable: 2680, gst: 0, total: 2680, status: "Verified" },
+    { id: "INV-26-1039", customer: "Ananya Iyer • Tamil Nadu", taxable: 12400, gst: 2232, total: 14632, status: "Verified" },
   ]);
-  const [payouts, setPayouts] = useState([
-    { id: "SET-9084", date: "07 Dec 2026", gross: 142600, fee: 2852, net: 139748, status: "Pending Recon" as "Pending Recon" | "Reconciled" },
-    { id: "SET-9083", date: "05 Dec 2026", gross: 168400, fee: 3368, net: 165032, status: "Reconciled" as "Pending Recon" | "Reconciled" },
-    { id: "SET-9082", date: "03 Dec 2026", gross: 130010, fee: 2600, net: 127410, status: "Reconciled" as "Pending Recon" | "Reconciled" },
+  const [payouts, setPayouts] = useState<PayoutRow[]>([
+    { id: "SET-9084", date: "07 Dec 2026", gross: 142600, fee: 2852, net: 139748, status: "Pending Recon" },
+    { id: "SET-9083", date: "05 Dec 2026", gross: 168400, fee: 3368, net: 165032, status: "Reconciled" },
+    { id: "SET-9082", date: "03 Dec 2026", gross: 130010, fee: 2600, net: 127410, status: "Reconciled" },
   ]);
-  const [doaCreditNotes, setDoaCreditNotes] = useState([
-    { id: "CN-2026-019", order: "ORD-8841 • DOA-104", reason: "3 Cardinal Tetras DOA in transit", amount: 960, status: "Approved" as "Approved" | "Settled" },
-    { id: "CN-2026-018", order: "ORD-8829 • DOA-103", reason: "Crystal Red Shrimp oxygen bag leak", amount: 1490, status: "Settled" as "Approved" | "Settled" },
-    { id: "CN-2026-017", order: "ORD-8812 • DOA-102", reason: "Anubias tissue cup transit damage", amount: 1000, status: "Settled" as "Approved" | "Settled" },
+  const [doaCreditNotes, setDoaCreditNotes] = useState<CreditNoteRow[]>([
+    { id: "CN-2026-019", order: "ORD-8841 • DOA-104", reason: "3 Cardinal Tetras DOA in transit", amount: 960, status: "Approved" },
+    { id: "CN-2026-018", order: "ORD-8829 • DOA-103", reason: "Crystal Red Shrimp oxygen bag leak", amount: 1490, status: "Settled" },
+    { id: "CN-2026-017", order: "ORD-8812 • DOA-102", reason: "Anubias tissue cup transit damage", amount: 1000, status: "Settled" },
   ]);
 
-  // Modals state
+  // Product Modal State
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [productForm, setProductForm] = useState<ProductFormState>({
     editingId: null,
-    nameEn: "",
-    nameTe: "",
+    name: "",
     brand: "Sea Land Farm",
     category: "freshwater-fish",
     availability: "In Stock",
@@ -305,29 +288,63 @@ export default function AdminDashboardPage() {
     priceRupees: 450,
     mrpRupees: 550,
     spec: "",
+    longDesc: "",
+    gstRatePercent: 0,
     sku: "",
     imageUrl: "/images/hero-aquascape.jpg",
     isLiveAnimal: false,
   });
 
+  // Image / Media Modal State
   const [imageModalTarget, setImageModalTarget] = useState<ImageTargetState | null>(null);
   const [pendingUploadName, setPendingUploadName] = useState("");
   const [pendingUploadUrl, setPendingUploadUrl] = useState("");
   const [pendingUploadCategoryHint, setPendingUploadCategoryHint] = useState("Storefront");
+  const [mediaSearch, setMediaSearch] = useState("");
+  const [editingMedia, setEditingMedia] = useState<MediaLibraryItem | null>(null);
+  const [mediaEditName, setMediaEditName] = useState("");
+  const [mediaEditHint, setMediaEditHint] = useState("");
+  const [mediaEditUrl, setMediaEditUrl] = useState("");
 
+  // Category CRUD State
+  const [categorySearch, setCategorySearch] = useState("");
+  const [categoryGroupFilter, setCategoryGroupFilter] = useState<"all" | CategoryGroup>("all");
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [batchModalOpen, setBatchModalOpen] = useState(false);
-  const [newBatchSpecies, setNewBatchSpecies] = useState("");
-  const [newBatchScientific, setNewBatchScientific] = useState("");
-  const [newBatchBay, setNewBatchBay] = useState("FW-Bay 03");
-  const [newBatchQty, setNewBatchQty] = useState(30);
-  const [newBatchSupplier, setNewBatchSupplier] = useState(SUPPLIERS_LIST[0]?.name ?? "Kaveri Ornamental Farms");
-  const [newBatchImage, setNewBatchImage] = useState("/images/betta-fish.jpg");
-  const [newCategoryNameEn, setNewCategoryNameEn] = useState("");
-  const [newCategoryNameTe, setNewCategoryNameTe] = useState("");
+  const [editingCatSlug, setEditingCatSlug] = useState<CategorySlug | null>(null);
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryGroup, setNewCategoryGroup] = useState<CategoryGroup>("equipment");
   const [newCategoryDesc, setNewCategoryDesc] = useState("");
   const [newCategoryImage, setNewCategoryImage] = useState("/images/cat-tanks.svg");
+
+  // Stock & Movement CRUD Modal State
+  const [stockEditTarget, setStockEditTarget] = useState<{
+    productId: string;
+    variantId: string;
+    sku: string;
+    productName: string;
+    currentStock: number;
+  } | null>(null);
+  const [stockEditQty, setStockEditQty] = useState(0);
+  const [stockEditNote, setStockEditNote] = useState("Warehouse cycle count adjustment");
+
+  // Orders CRUD & A-to-Z Details State
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState<"all" | OrderStatus>("all");
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<CustomerOrder | null>(null);
+  const [orderDraftName, setOrderDraftName] = useState("Anirudh Sharma");
+  const [orderDraftEmail, setOrderDraftEmail] = useState("anirudh.sharma@example.in");
+  const [orderDraftCity, setOrderDraftCity] = useState("Hyderabad");
+  const [orderDraftState, setOrderDraftState] = useState("Telangana");
+  const [orderDraftPincode, setOrderDraftPincode] = useState("500033");
+  const [orderDraftLine1, setOrderDraftLine1] = useState("Plot 42, Road No. 12, Banjara Hills");
+  const [orderDraftPhone, setOrderDraftPhone] = useState("+91 98490 55443");
+  const [orderDraftPayment, setOrderDraftPayment] = useState<PaymentMethod>("UPI");
+  const [orderDraftProductId, setOrderDraftProductId] = useState(products[0]?.id ?? "");
+  const [orderDraftQty, setOrderDraftQty] = useState(1);
+  const [orderDraftStatus, setOrderDraftStatus] = useState<OrderStatus>("Confirmed");
+  const [orderDraftNote, setOrderDraftNote] = useState("");
 
   // Packing checklist state for orders
   const [packingChecklist, setPackingChecklist] = useState<Record<string, boolean>>({
@@ -338,175 +355,72 @@ export default function AdminDashboardPage() {
     "Fish fasted 24 hours": true,
     "Packing photo saved": false,
   });
+  const [newChecklistItem, setNewChecklistItem] = useState("");
   const [packingPhotoName, setPackingPhotoName] = useState("pack-SLA-1042.jpg");
 
-  // Feature switches (PDF Page 10: keep later-release P2 features hidden)
-  const [featureSwitches, setFeatureSwitches] = useState({
-    p2SmartSearch: false,
+  // Claims & Returns (Return Order Requests) State
+  const [returnSearch, setReturnSearch] = useState("");
+  const [returnStatusFilter, setReturnStatusFilter] = useState<"all" | ReturnRequest["status"]>("all");
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const [returnTargetOrderId, setReturnTargetOrderId] = useState("");
+  const [returnEditMode, setReturnEditMode] = useState(false);
+  const [returnStatus, setReturnStatus] = useState<ReturnRequest["status"]>("Requested");
+  const [returnReason, setReturnReason] = useState("");
+  const [returnRefundRupees, setReturnRefundRupees] = useState(500);
+  const [returnPhotoName, setReturnPhotoName] = useState("return-package-photo.jpg");
+  const [returnAdminNotes, setReturnAdminNotes] = useState("");
+
+  // Finance CRUD Modal State
+  const [finModalKind, setFinModalKind] = useState<null | "invoice" | "payout" | "credit">(null);
+  const [finEditId, setFinEditId] = useState<string | null>(null);
+  const [finFieldA, setFinFieldA] = useState("");
+  const [finFieldB, setFinFieldB] = useState("");
+  const [finNumA, setFinNumA] = useState(0);
+  const [finNumB, setFinNumB] = useState(0);
+  const [finStatusField, setFinStatusField] = useState("");
+
+  // Feature Switches & Store Config + Audit CRUD
+  const [featureSwitches, setFeatureSwitches] = useState<Record<string, boolean>>({
+    p2SmartSearch: true,
     p2DealsOfDay: false,
-    p2CompatibilityChecker: false,
-    p2TankBuilder: false,
+    p2CompatibilityChecker: true,
+    p2TankBuilder: true,
     p2WalletLoyalty: false,
-    p2PurchaseOrders: false,
+    p2PurchaseOrders: true,
   });
+  const [customSwitchMeta, setCustomSwitchMeta] = useState<
+    { key: string; label: string; desc: string }[]
+  >([
+    { key: "p2SmartSearch", label: "Smart Search Suggestions", desc: "Instant species & SKU autocomplete in storefront search" },
+    { key: "p2DealsOfDay", label: "Deals of the Day Banner", desc: "Daily discounted livestock and dry-goods highlight strip" },
+    { key: "p2CompatibilityChecker", label: "Tank Compatibility Checker", desc: "Validate fish, shrimp & tank size compatibility on product pages" },
+    { key: "p2TankBuilder", label: "Custom Tank Builder", desc: "Guided rimless tank, filter, light & substrate configurator" },
+    { key: "p2WalletLoyalty", label: "Wallet & Loyalty Rewards", desc: "Aquarist points and DOA instant store-credit wallet" },
+    { key: "p2PurchaseOrders", label: "Supplier Purchase Orders", desc: "Automated reorder alerts & supplier intake PO workflows" },
+  ]);
+  const [newSwitchLabel, setNewSwitchLabel] = useState("");
+  const [newSwitchDesc, setNewSwitchDesc] = useState("");
+  const [storeConfig, setStoreConfig] = useState({
+    storeName: "Sea Land Aquarium",
+    supportEmail: "admin@sealand.in",
+    supportPhone: "+91 40 4812 9000",
+    gstin: "36AABCS1429M1Z5",
+  });
+  const [settingsTab, setSettingsTab] = useState<"switches" | "config" | "audit">("switches");
+  const [auditNoteInput, setAuditNoteInput] = useState("");
 
-  // Bilingual content preview state
-  const [bannerEn, setBannerEn] = useState("Bring Thriving Underwater Worlds Home");
-  const [bannerTe, setBannerTe] = useState("సజీవ జల ప్రపంచాన్ని మీ ఇంటికి తీసుకురండి");
-
-  // Staff & Permissions state (Stitch Admin Staff & Permissions screen)
-  const [staffTab, setStaffTab] = useState<"staff" | "matrix" | "audit" | "switches">("staff");
-  const [staffMembers, setStaffMembers] = useState([
-    { id: "STF-01", name: "Vikram Menon", email: "owner@sealand.in", role: "Owner", zone: "All Branches", mfa: "Authenticator", active: true },
-    { id: "STF-02", name: "Meera Nair", email: "manager@sealand.in", role: "Store Manager", zone: "Kochi Hub", mfa: "Authenticator", active: true },
-    { id: "STF-03", name: "Karthik Das", email: "aquarist@sealand.in", role: "Aquarist", zone: "Quarantine Bays FW/SW", mfa: "SMS OTP", active: true },
-    { id: "STF-04", name: "Suresh Pillai", email: "packing@sealand.in", role: "Packing Staff", zone: "Oxygen Dispatch", mfa: "SMS OTP", active: true },
-    { id: "STF-05", name: "Divya Krishnan", email: "accounts@sealand.in", role: "Accounts", zone: "GST & Settlements", mfa: "Authenticator", active: true },
-  ]);
-  const [permissionMatrix, setPermissionMatrix] = useState([
-    { cap: "Products & Media Catalog", perms: [true, true, false, false, false] },
-    { cap: "14-Day Quarantine Approval", perms: [true, true, true, false, false] },
-    { cap: "Oxygen-Packed Order Dispatch", perms: [true, true, false, true, false] },
-    { cap: "DOA Refund Authorization", perms: [true, true, false, false, true] },
-    { cap: "GST Invoices & Razorpay Recon", perms: [true, false, false, false, true] },
-    { cap: "Staff Invites & Role Edits", perms: [true, false, false, false, false] },
-  ]);
-  const [inviteModalOpen, setInviteModalOpen] = useState(false);
-  const [inviteName, setInviteName] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("Aquarist");
-  const [inviteZone, setInviteZone] = useState("Quarantine Bay SW-02");
-
-  // Marketing & CRM state (Stitch Admin Marketing & CRM screen)
-  const [mktTab, setMktTab] = useState<"promos" | "segments" | "alerts">("promos");
-  const [promoCodes, setPromoCodes] = useState([
-    { code: "AQUASCAPE15", offer: "15% off Plants & Hardscape", minOrder: 1500, used: 68, active: true },
-    { code: "STARTER500", offer: "₹500 off Nano Tank Kits", minOrder: 2999, used: 42, active: true },
-    { code: "FREEOXYGEN", offer: "Free Insulated Live Box", minOrder: 1200, used: 119, active: true },
-    { code: "DIWALIREEF", offer: "10% off Marine Corals", minOrder: 3500, used: 84, active: false },
-  ]);
-  const [crmSegments] = useState([
-    { id: "SEG-01", name: "Planted Tank Hobbyists", members: 640, aov: 2850, desc: "Bought CO2 kits, WRGB lights, or tissue culture plants in last 90 days." },
-    { id: "SEG-02", name: "Repeat Livestock Buyers", members: 412, aov: 1940, desc: "2+ live fish or shrimp orders with zero DOA claims." },
-    { id: "SEG-03", name: "First-Time Tank Starters", members: 788, aov: 3420, desc: "Purchased starter kits; ideal for 14-day cycling & fish food follow-ups." },
-  ]);
-  const [careAlerts, setCareAlerts] = useState([
-    { id: "ALT-01", title: "Quarantine Batch Cleared — Waitlist Alert", channel: "WhatsApp + Email", sent: "318 notified", desc: "Automatically notifies subscribers when a 14-day livestock batch is approved for sale.", active: true },
-    { id: "ALT-02", title: "48-Hour Acclimation Care Guide", channel: "WhatsApp", sent: "512 delivered", desc: "Sends drip-acclimation checklist and DOA video guide upon live order delivery.", active: true },
-    { id: "ALT-03", title: "Abandoned Tank Cart Reminder", channel: "Email", sent: "94 recovered", desc: "Reminds customers 4 hours after leaving hardware or dry goods in cart.", active: false },
-  ]);
-  const [promoModalOpen, setPromoModalOpen] = useState(false);
-  const [newPromoCode, setNewPromoCode] = useState("");
-  const [newPromoOffer, setNewPromoOffer] = useState("");
-  const [newPromoMinOrder, setNewPromoMinOrder] = useState(999);
-
-  // Analytics & Reports state (Stitch Admin Analytics & Reports screen)
+  // Analytics & Reports state
   const [anaTab, setAnaTab] = useState<"sales" | "livestock" | "funnel">("sales");
   const [anaPeriod, setAnaPeriod] = useState<"7d" | "30d" | "90d">("30d");
 
-  const allowedMenus = ROLE_ALLOWED_MENUS[role];
-  const currentMenu: AdminMenu = allowedMenus.includes(activeMenu) ? activeMenu : allowedMenus[0];
+  const currentMenu: AdminMenu = activeMenu;
 
   const addAudit = (action: string) => {
     const now = new Date().toISOString().slice(0, 16).replace("T", " ");
     setAuditLog((prev) => [
-      { id: `al-${Date.now()}`, at: now, actor: role, action },
+      { id: `al-${Date.now()}`, at: now, actor: "Admin", action },
       ...prev,
     ]);
-  };
-
-  const handleToggleStaffStatus = (staffId: string) => {
-    const target = staffMembers.find((s) => s.id === staffId);
-    if (!target) return;
-    const nextActive = !target.active;
-    setStaffMembers((prev) =>
-      prev.map((s) => (s.id === staffId ? { ...s, active: nextActive } : s))
-    );
-    addAudit(`${nextActive ? "Reactivated" : "Suspended"} staff account ${target.email}`);
-    showToast(`${target.name} ${nextActive ? "reactivated" : "suspended"}`);
-  };
-
-  const handleTogglePermission = (rowIdx: number, colIdx: number) => {
-    const row = permissionMatrix[rowIdx];
-    if (!row) return;
-    setPermissionMatrix((prev) =>
-      prev.map((r, rI) =>
-        rI === rowIdx
-          ? { ...r, perms: r.perms.map((p, cI) => (cI === colIdx ? !p : p)) }
-          : r
-      )
-    );
-    addAudit(`Toggled "${row.cap}" role matrix permission`);
-    showToast(`Updated "${row.cap}" access`);
-  };
-
-  const handleInviteStaff = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteName.trim() || !inviteEmail.trim()) {
-      showToast("Please enter staff name and email");
-      return;
-    }
-    const nextId = `STF-0${staffMembers.length + 1}`;
-    const newMember = {
-      id: nextId,
-      name: inviteName.trim(),
-      email: inviteEmail.trim(),
-      role: inviteRole,
-      zone: inviteZone.trim() || "Hyderabad Hub",
-      mfa: "Pending Setup",
-      active: true,
-    };
-    setStaffMembers((prev) => [newMember, ...prev]);
-    addAudit(`Invited new staff member ${newMember.email} (${newMember.role})`);
-    showToast(`Invited ${newMember.email} as ${newMember.role}`);
-    setInviteName("");
-    setInviteEmail("");
-    setInviteModalOpen(false);
-    setStaffTab("staff");
-  };
-
-  const handleTogglePromo = (code: string) => {
-    const target = promoCodes.find((p) => p.code === code);
-    if (!target) return;
-    const nextActive = !target.active;
-    setPromoCodes((prev) =>
-      prev.map((p) => (p.code === code ? { ...p, active: nextActive } : p))
-    );
-    addAudit(`${nextActive ? "Activated" : "Paused"} promo code ${code}`);
-    showToast(`${code} ${nextActive ? "activated" : "paused"}`);
-  };
-
-  const handleCreatePromo = (e: React.FormEvent) => {
-    e.preventDefault();
-    const formattedCode = (newPromoCode.trim() || `MONSOON${10 + promoCodes.length}`).toUpperCase();
-    const offerText = newPromoOffer.trim() || "10% off Live Shrimp & Snails";
-    setPromoCodes((prev) => [
-      { code: formattedCode, offer: offerText, minOrder: Math.max(0, newPromoMinOrder), used: 0, active: true },
-      ...prev.filter((p) => p.code !== formattedCode),
-    ]);
-    addAudit(`Created promo code ${formattedCode} (${offerText})`);
-    showToast(`Created promo code ${formattedCode}`);
-    setNewPromoCode("");
-    setNewPromoOffer("");
-    setNewPromoMinOrder(999);
-    setPromoModalOpen(false);
-    setMktTab("promos");
-  };
-
-  const handleSendBroadcast = (segName: string) => {
-    addAudit(`Queued WhatsApp/Email campaign broadcast for "${segName}"`);
-    showToast(`Broadcast queued for ${segName}`);
-  };
-
-  const handleToggleCareAlert = (id: string) => {
-    const target = careAlerts.find((a) => a.id === id);
-    if (!target) return;
-    const nextActive = !target.active;
-    setCareAlerts((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, active: nextActive } : a))
-    );
-    addAudit(`${nextActive ? "Enabled" : "Disabled"} automated trigger "${target.title}"`);
-    showToast(`${target.title} ${nextActive ? "enabled" : "disabled"}`);
   };
 
   const ANALYTICS_PERIOD_DATA = {
@@ -578,23 +492,26 @@ export default function AdminDashboardPage() {
     const q = searchTerm.trim().toLowerCase();
     return products.filter((p) => {
       if (categoryFilter !== "all" && p.category !== categoryFilter) return false;
+      const totalStock = p.variants.reduce((s, v) => s + v.stock, 0);
+      if (availabilityFilter === "in_stock" && totalStock <= 4) return false;
+      if (availabilityFilter === "low_stock" && (totalStock <= 0 || totalStock > 4)) return false;
+      if (availabilityFilter === "out_of_stock" && totalStock > 0) return false;
       if (!q) return true;
       return (
-        p.name.en.toLowerCase().includes(q) ||
-        p.name.te.toLowerCase().includes(q) ||
-        p.shortDesc.en.toLowerCase().includes(q) ||
+        p.name.toLowerCase().includes(q) ||
+        p.shortDesc.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q) ||
         p.variants.some((v) => v.sku.toLowerCase().includes(q))
       );
     });
-  }, [products, searchTerm, categoryFilter]);
+  }, [products, searchTerm, categoryFilter, availabilityFilter]);
 
   const openAddProductModal = () => {
     const defaultCat = categories[0]?.slug ?? "freshwater-fish";
+    const isLive = ["freshwater-fish", "marine-fish", "shrimp-snails", "corals-invertebrates"].includes(defaultCat);
     setProductForm({
       editingId: null,
-      nameEn: "",
-      nameTe: "",
+      name: "",
       brand: "Sea Land Farm",
       category: defaultCat,
       availability: "In Stock",
@@ -602,9 +519,11 @@ export default function AdminDashboardPage() {
       priceRupees: 450,
       mrpRupees: 550,
       spec: "",
+      longDesc: "",
+      gstRatePercent: isLive ? 0 : 18,
       sku: `SLA-${Math.floor(1000 + Math.random() * 9000)}`,
       imageUrl: mediaLibrary[0]?.url ?? "/images/hero-aquascape.jpg",
-      isLiveAnimal: defaultCat === "freshwater-fish" || defaultCat === "marine-fish" || defaultCat === "shrimp-snails" || defaultCat === "corals-invertebrates",
+      isLiveAnimal: isLive,
     });
     setProductModalOpen(true);
   };
@@ -615,15 +534,16 @@ export default function AdminDashboardPage() {
       totalStock <= 0 ? "Out of Stock" : totalStock <= 4 ? "Low Stock" : "In Stock";
     setProductForm({
       editingId: p.id,
-      nameEn: p.name.en,
-      nameTe: p.name.te,
+      name: p.name,
       brand: p.brand,
       category: p.category,
       availability,
       stock: totalStock,
       priceRupees: Math.round(p.variants[0].pricePaise / 100),
       mrpRupees: Math.round(p.variants[0].mrpPaise / 100),
-      spec: p.shortDesc.en,
+      spec: p.shortDesc,
+      longDesc: p.longDesc,
+      gstRatePercent: p.gstRatePercent,
       sku: p.variants[0].sku,
       imageUrl: p.images[0] ?? "/images/hero-aquascape.jpg",
       isLiveAnimal: p.flags.isLiveAnimal,
@@ -633,7 +553,7 @@ export default function AdminDashboardPage() {
 
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!productForm.nameEn.trim()) {
+    if (!productForm.name.trim()) {
       showToast("Please enter a product name");
       return;
     }
@@ -657,14 +577,10 @@ export default function AdminDashboardPage() {
     const productPayload: Product = existing
       ? {
           ...existing,
-          name: {
-            en: productForm.nameEn.trim(),
-            te: productForm.nameTe.trim() || productForm.nameEn.trim(),
-          },
-          shortDesc: {
-            en: productForm.spec.trim() || existing.shortDesc.en,
-            te: existing.shortDesc.te,
-          },
+          name: productForm.name.trim(),
+          shortDesc: productForm.spec.trim() || existing.shortDesc,
+          longDesc: productForm.longDesc.trim() || existing.longDesc,
+          gstRatePercent: productForm.gstRatePercent,
           brand: productForm.brand.trim() || existing.brand,
           category: productForm.category,
           flags: { ...existing.flags, isLiveAnimal: isLive },
@@ -683,23 +599,16 @@ export default function AdminDashboardPage() {
         }
       : {
           id: `prod-${Date.now()}`,
-          slug: `${slugify(productForm.nameEn)}-${Date.now().toString().slice(-4)}`,
-          name: {
-            en: productForm.nameEn.trim(),
-            te: productForm.nameTe.trim() || productForm.nameEn.trim(),
-          },
-          shortDesc: {
-            en: productForm.spec.trim() || "Premium Sea Land Aquarium selection",
-            te: productForm.spec.trim() || "సీ ల్యాండ్ అక్వేరియం ప్రత్యేక ఎంపిక",
-          },
-          longDesc: {
-            en: `${productForm.nameEn.trim()} — curated by Sea Land Aquarium Hyderabad for thriving freshwater and reef setups.`,
-            te: `${productForm.nameEn.trim()} — సీ ల్యాండ్ అక్వేరియం హైదరాబాద్ ద్వారా నాణ్యత పరీక్షించబడినది.`,
-          },
+          slug: `${slugify(productForm.name)}-${Date.now().toString().slice(-4)}`,
+          name: productForm.name.trim(),
+          shortDesc: productForm.spec.trim() || "Premium Sea Land Aquarium selection",
+          longDesc:
+            productForm.longDesc.trim() ||
+            `${productForm.name.trim()} — curated by Sea Land Aquarium for thriving freshwater and reef setups.`,
           category: productForm.category,
           brand: productForm.brand.trim() || "Sea Land Store",
           taxClassHsn: isLive ? "030111" : "842121",
-          gstRatePercent: isLive ? 0 : 18,
+          gstRatePercent: productForm.gstRatePercent,
           status: "Active",
           flags: {
             isLiveAnimal: isLive,
@@ -727,23 +636,36 @@ export default function AdminDashboardPage() {
     upsertProduct(productPayload);
     addAudit(
       existing
-        ? `Updated product "${productPayload.name.en}" (₹${productForm.priceRupees}, stock ${resolvedStock})`
-        : `Created new product "${productPayload.name.en}" in ${productForm.category}`
+        ? `Updated product "${productPayload.name}" (₹${productForm.priceRupees}, stock ${resolvedStock})`
+        : `Created new product "${productPayload.name}" in ${productForm.category}`
     );
-    showToast(existing ? `Saved changes to ${productPayload.name.en}` : `Added ${productPayload.name.en} to catalog`);
+    showToast(existing ? `Saved changes to ${productPayload.name}` : `Added ${productPayload.name} to catalog`);
     setProductModalOpen(false);
   };
 
   const handleDeleteProduct = (p: Product) => {
     deleteProduct(p.id);
-    addAudit(`Removed product "${p.name.en}" (${p.variants[0]?.sku ?? p.id}) from catalog`);
-    showToast(`Deleted "${p.name.en}"`);
+    addAudit(`Removed product "${p.name}" (${p.variants[0]?.sku ?? p.id}) from catalog`);
+    showToast(`Deleted "${p.name}"`);
+  };
+
+  const handleQuickStockDelta = (p: Product, delta: number) => {
+    const v0 = p.variants[0];
+    if (!v0) return;
+    const nextStock = Math.max(0, v0.stock + delta);
+    const updated: Product = {
+      ...p,
+      variants: p.variants.map((v, idx) => (idx === 0 ? { ...v, stock: nextStock } : v)),
+    };
+    upsertProduct(updated);
+    addAudit(`Adjusted stock for "${p.name}" (${v0.sku}) by ${delta > 0 ? `+${delta}` : delta} -> ${nextStock}`);
+    showToast(`${p.name}: stock ${nextStock}`);
   };
 
   const openImageModal = (target: ImageTargetState) => {
     setImageModalTarget(target);
     setPendingUploadName("");
-    setPendingUploadUrl(target.currentImage ?? "");
+    setPendingUploadUrl("");
     setPendingUploadCategoryHint(target.kind === "category" ? "Category Cover" : "Product Photo");
   };
 
@@ -764,7 +686,6 @@ export default function AdminDashboardPage() {
   const handleApplyImageChoice = (imageUrl: string, labelName?: string) => {
     if (!imageModalTarget) return;
 
-    // If user uploaded a new image that isn't in mediaLibrary yet, register it
     if (
       imageUrl.startsWith("data:") ||
       !mediaLibrary.some((m) => m.url === imageUrl)
@@ -792,144 +713,103 @@ export default function AdminDashboardPage() {
     setImageModalTarget(null);
   };
 
-  const handleCreateCategory = (e: React.FormEvent) => {
+  // Media Library CRUD handlers
+  const filteredMedia = useMemo(() => {
+    const q = mediaSearch.trim().toLowerCase();
+    if (!q) return mediaLibrary;
+    return mediaLibrary.filter(
+      (m) => m.name.toLowerCase().includes(q) || (m.categoryHint ?? "").toLowerCase().includes(q)
+    );
+  }, [mediaLibrary, mediaSearch]);
+
+  const openEditMediaModal = (m: MediaLibraryItem) => {
+    setEditingMedia(m);
+    setMediaEditName(m.name);
+    setMediaEditHint(m.categoryHint ?? "");
+    setMediaEditUrl(m.url);
+  };
+
+  const handleSaveMediaEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCategoryNameEn.trim()) {
+    if (!editingMedia || !mediaEditName.trim()) return;
+    updateMediaItem(editingMedia.id, {
+      name: mediaEditName.trim(),
+      categoryHint: mediaEditHint.trim() || "Storefront",
+      url: mediaEditUrl.trim() || editingMedia.url,
+    });
+    addAudit(`Updated media asset "${mediaEditName.trim()}"`);
+    showToast(`Updated "${mediaEditName.trim()}"`);
+    setEditingMedia(null);
+  };
+
+  const handleDeleteMedia = (m: MediaLibraryItem) => {
+    deleteMediaItem(m.id);
+    addAudit(`Deleted media asset "${m.name}"`);
+    showToast(`Deleted "${m.name}"`);
+  };
+
+  // Category CRUD handlers
+  const filteredCategories = useMemo(() => {
+    const q = categorySearch.trim().toLowerCase();
+    return categories.filter((c) => {
+      if (categoryGroupFilter !== "all" && c.group !== categoryGroupFilter) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        c.slug.toLowerCase().includes(q)
+      );
+    });
+  }, [categories, categorySearch, categoryGroupFilter]);
+
+  const openAddCategoryModal = () => {
+    setEditingCatSlug(null);
+    setNewCategoryName("");
+    setNewCategoryGroup("equipment");
+    setNewCategoryDesc("");
+    setNewCategoryImage(mediaLibrary[0]?.url ?? "/images/cat-tanks.svg");
+    setCategoryModalOpen(true);
+  };
+
+  const openEditCategoryModal = (cat: CategoryItem) => {
+    setEditingCatSlug(cat.slug);
+    setNewCategoryName(cat.name);
+    setNewCategoryGroup(cat.group);
+    setNewCategoryDesc(cat.description);
+    setNewCategoryImage(cat.image);
+    setCategoryModalOpen(true);
+  };
+
+  const handleSaveCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) {
       showToast("Please enter a category name");
       return;
     }
-    const slug = slugify(newCategoryNameEn) || `cat-${Date.now()}`;
+    const slug = editingCatSlug ?? (slugify(newCategoryName) || `cat-${Date.now()}`);
     const cat: CategoryItem = {
       slug,
       group: newCategoryGroup,
-      name: {
-        en: newCategoryNameEn.trim(),
-        te: newCategoryNameTe.trim() || newCategoryNameEn.trim(),
-      },
-      description: {
-        en: newCategoryDesc.trim() || `Curated ${newCategoryNameEn.trim()} supplies and accessories.`,
-        te: newCategoryDesc.trim() || `${newCategoryNameEn.trim()} విభాగం`,
-      },
+      name: newCategoryName.trim(),
+      description:
+        newCategoryDesc.trim() || `Curated ${newCategoryName.trim()} supplies and accessories.`,
       image: newCategoryImage,
-      accentColor: "#17675F",
+      accentColor: "#2864F0",
     };
-    addCategory(cat);
-    addAudit(`Created new storefront category "${cat.name.en}"`);
-    showToast(`Category "${cat.name.en}" created`);
-    setNewCategoryNameEn("");
-    setNewCategoryNameTe("");
-    setNewCategoryDesc("");
+    upsertCategory(cat, editingCatSlug ?? undefined);
+    addAudit(`${editingCatSlug ? "Updated" : "Created"} storefront category "${cat.name}"`);
+    showToast(`Category "${cat.name}" ${editingCatSlug ? "updated" : "created"}`);
     setCategoryModalOpen(false);
+    setEditingCatSlug(null);
   };
 
-  const handleRecordMortality = (batchId: string) => {
-    setBatches((prev) =>
-      prev.map((b) =>
-        b.id === batchId
-          ? {
-              ...b,
-              mortalityCount: b.mortalityCount + 1,
-            }
-          : b
-      )
-    );
-    const target = batches.find((b) => b.id === batchId);
-    if (target) {
-      addAudit(`Recorded +1 daily mortality for ${target.batchCode} (${target.speciesName}); stock reduced automatically`);
-      setMovements((prev) => [
-        {
-          id: `sm-${Date.now()}`,
-          date: new Date().toISOString().slice(0, 16).replace("T", " "),
-          sku: target.batchCode,
-          type: "Damage/Death",
-          qty: -1,
-          by: role,
-          note: "Daily vat check mortality",
-        },
-        ...prev,
-      ]);
-      showToast(`Mortality logged for ${target.batchCode}`);
-    }
+  const handleDeleteCategory = (cat: CategoryItem) => {
+    deleteCategory(cat.slug);
+    addAudit(`Deleted category "${cat.name}"`);
+    showToast(`Deleted category "${cat.name}"`);
   };
 
-  const handleApproveBatch = (batchId: string) => {
-    setBatches((prev) =>
-      prev.map((b) =>
-        b.id === batchId
-          ? { ...b, healthStatus: "Healthy", approvedToSell: true }
-          : b
-      )
-    );
-    const target = batches.find((b) => b.id === batchId);
-    if (target) {
-      addAudit(`Approved batch ${target.batchCode} (${target.speciesName}) for storefront sale`);
-      showToast(`${target.batchCode} is now Approved to Sell!`);
-    }
-  };
-
-  const handleCreateBatch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBatchSpecies.trim()) {
-      showToast("Please enter species name");
-      return;
-    }
-    const today = new Date().toISOString().slice(0, 10);
-    const twoWeeks = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-    const nextCode = `BATCH-SLA-${Math.floor(100 + Math.random() * 900)}`;
-    const newBatch: LivestockBatch = {
-      id: `b-${Date.now()}`,
-      batchCode: nextCode,
-      speciesName: newBatchSpecies.trim(),
-      scientificName: newBatchScientific.trim() || "Aquatic Specimen",
-      supplier: newBatchSupplier,
-      arrivalDate: today,
-      arrivalCondition: "Logged in Quarantine — healthy & acclimating",
-      quantityReceived: Math.max(1, newBatchQty),
-      mortalityCount: 0,
-      quarantineStart: today,
-      quarantineEnd: twoWeeks,
-      healthStatus: "Quarantine",
-      tankLocation: newBatchBay,
-      sizeGrades: "Standard",
-      approvedToSell: false,
-      image: newBatchImage,
-      quarantineDay: 1,
-    };
-    setBatches((prev) => [newBatch, ...prev]);
-    addAudit(`Logged new quarantine batch ${nextCode} (${newBatch.speciesName}, ${newBatch.quantityReceived} units)`);
-    showToast(`Logged quarantine batch ${nextCode}`);
-    setNewBatchSpecies("");
-    setNewBatchScientific("");
-    setBatchModalOpen(false);
-  };
-
-  const handleCreatePo = (supplierName = "Sea Land Hardware Studio") => {
-    const nextNum = 42 + purchaseOrders.length;
-    const poId = `PO-2026-0${nextNum}`;
-    setPurchaseOrders((prev) => [
-      {
-        id: poId,
-        supplier: supplierName,
-        items: "10 units (Restock Replenishment)",
-        totalRupees: 18500,
-        eta: "12 Dec 2026",
-        status: "Pending Dispatch",
-      },
-      ...prev,
-    ]);
-    addAudit(`Created purchase order ${poId} for ${supplierName}`);
-    showToast(`Created ${poId} for ${supplierName}`);
-    setInvTab("pos");
-  };
-
-  const handleMarkPoReceived = (poId: string) => {
-    setPurchaseOrders((prev) =>
-      prev.map((po) => (po.id === poId ? { ...po, status: "Received" } : po))
-    );
-    addAudit(`Marked purchase order ${poId} received in warehouse`);
-    showToast(`${poId} marked received in warehouse`);
-  };
-
+  // Stock & Inventory CRUD handlers
   const handleRestockVariant = (productId: string, variantId: string, sku: string) => {
     const prod = products.find((p) => p.id === productId);
     if (!prod) return;
@@ -947,13 +827,358 @@ export default function AdminDashboardPage() {
         sku,
         type: "Purchase",
         qty: 10,
-        by: role,
+        by: "Admin",
         note: "Quick +10 warehouse restock",
       },
       ...prev,
     ]);
-    addAudit(`Restocked +10 units for ${sku} (${prod.name.en})`);
+    addAudit(`Restocked +10 units for ${sku} (${prod.name})`);
     showToast(`Added +10 units to ${sku}`);
+  };
+
+  const openEditStockModal = (
+    productId: string,
+    variantId: string,
+    sku: string,
+    productName: string,
+    currentStock: number
+  ) => {
+    setStockEditTarget({ productId, variantId, sku, productName, currentStock });
+    setStockEditQty(currentStock);
+    setStockEditNote("Warehouse stock count adjustment");
+  };
+
+  const handleSaveStockEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockEditTarget) return;
+    const prod = products.find((p) => p.id === stockEditTarget.productId);
+    if (!prod) return;
+    const resolvedQty = Math.max(0, stockEditQty);
+    const delta = resolvedQty - stockEditTarget.currentStock;
+    upsertProduct({
+      ...prod,
+      variants: prod.variants.map((v) =>
+        v.id === stockEditTarget.variantId ? { ...v, stock: resolvedQty } : v
+      ),
+    });
+    if (delta !== 0) {
+      setMovements((prev) => [
+        {
+          id: `sm-${Date.now()}`,
+          date: new Date().toISOString().slice(0, 16).replace("T", " "),
+          sku: stockEditTarget.sku,
+          type: delta > 0 ? "Restock Adjustment" : "Manual Deduction",
+          qty: delta,
+          by: "Admin",
+          note: stockEditNote.trim() || "Stock updated by Admin",
+        },
+        ...prev,
+      ]);
+    }
+    addAudit(`Updated SKU ${stockEditTarget.sku} stock to ${resolvedQty}`);
+    showToast(`Updated ${stockEditTarget.sku} stock to ${resolvedQty}`);
+    setStockEditTarget(null);
+  };
+
+  const handleDeleteMovement = (id: string) => {
+    setMovements((prev) => prev.filter((m) => m.id !== id));
+    addAudit(`Removed stock movement entry ${id}`);
+    showToast("Stock movement removed");
+  };
+
+  const handleSelectSkuForUpdate = (skuKey: string) => {
+    setSelectedSkuKey(skuKey);
+    const [pId, vId] = skuKey.split("::");
+    const prod = products.find((p) => p.id === pId);
+    const variant = prod?.variants.find((v) => v.id === vId);
+    if (variant) {
+      setQuickStockQty(variant.stock);
+    }
+  };
+
+  const applyVariantStockUpdate = (
+    productId: string,
+    variantId: string,
+    nextStock: number,
+    noteText = "Warehouse stock count updated by Admin"
+  ) => {
+    const prod = products.find((p) => p.id === productId);
+    const variant = prod?.variants.find((v) => v.id === variantId);
+    if (!prod || !variant) return;
+    const resolvedQty = Math.max(0, Math.round(nextStock));
+    const delta = resolvedQty - variant.stock;
+    upsertProduct({
+      ...prod,
+      variants: prod.variants.map((v) =>
+        v.id === variantId ? { ...v, stock: resolvedQty } : v
+      ),
+    });
+    if (delta !== 0) {
+      setMovements((prev) => [
+        {
+          id: `sm-${Date.now()}`,
+          date: new Date().toISOString().slice(0, 16).replace("T", " "),
+          sku: variant.sku,
+          type: delta > 0 ? "Restock Adjustment" : "Manual Deduction",
+          qty: delta,
+          by: "Admin",
+          note: noteText.trim() || "Stock updated by Admin",
+        },
+        ...prev,
+      ]);
+    }
+    addAudit(`Updated SKU ${variant.sku} (${prod.name}) stock to ${resolvedQty}`);
+    showToast(`Updated ${variant.sku} stock to ${resolvedQty}`);
+  };
+
+  const handleQuickSelectStockSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const [pId, vId] = selectedSkuKey.split("::");
+    if (!pId || !vId) {
+      showToast("Select a product SKU first");
+      return;
+    }
+    applyVariantStockUpdate(pId, vId, quickStockQty, quickStockNote);
+  };
+
+  // Order CRUD handlers
+  const openCreateOrderModal = () => {
+    setEditingOrder(null);
+    setOrderDraftName("Anirudh Sharma");
+    setOrderDraftEmail("anirudh.sharma@example.in");
+    setOrderDraftCity("Hyderabad");
+    setOrderDraftState("Telangana");
+    setOrderDraftPincode("500033");
+    setOrderDraftLine1("Plot 42, Road No. 12, Banjara Hills");
+    setOrderDraftPhone("+91 98490 55443");
+    setOrderDraftPayment("UPI");
+    setOrderDraftProductId(products[0]?.id ?? "");
+    setOrderDraftQty(1);
+    setOrderDraftStatus("Confirmed");
+    setOrderDraftNote("");
+    setOrderModalOpen(true);
+  };
+
+  const openEditOrderModal = (o: CustomerOrder) => {
+    setEditingOrder(o);
+    setOrderDraftStatus(o.status);
+    setOrderDraftNote(o.orderNote ?? "");
+    setOrderModalOpen(true);
+  };
+
+  const handleSaveOrderModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingOrder) {
+      updateOrderStatus(editingOrder.id, orderDraftStatus, orderDraftNote);
+      addAudit(`Updated order #${editingOrder.id} -> ${orderDraftStatus}`);
+      showToast(`Order #${editingOrder.id} updated`);
+      setOrderModalOpen(false);
+      return;
+    }
+
+    const prod = products.find((p) => p.id === orderDraftProductId) ?? products[0];
+    const variant = prod?.variants[0];
+    if (!prod || !variant) return;
+    const qty = Math.max(1, orderDraftQty);
+    const subtotalPaise = variant.pricePaise * qty;
+    const gstPaise = Math.round((subtotalPaise * prod.gstRatePercent) / 100);
+    const packingChargePaise = prod.flags.isLiveAnimal ? 8500 : 0;
+    const orderId = `SLA-${Math.floor(1045 + Math.random() * 8900)}`;
+    const nowIso = new Date().toISOString();
+    const shortTime = nowIso.slice(0, 16).replace("T", " ");
+
+    const newOrder: CustomerOrder = {
+      id: orderId,
+      invoiceNumber: `SLA/2026-27/00${Math.floor(150 + Math.random() * 800)}`,
+      createdAt: nowIso,
+      status: orderDraftStatus,
+      hasLiveAnimal: prod.flags.isLiveAnimal,
+      paymentMethod: orderDraftPayment,
+      customerEmail: orderDraftEmail.trim() || "customer@sealand.in",
+      address: {
+        id: `addr-${Date.now()}`,
+        label: "Admin Entry",
+        fullName: orderDraftName.trim() || "Walk-in Customer",
+        phone: orderDraftPhone.trim() || "+91 98490 00000",
+        line1: orderDraftLine1.trim() || "Storefront Delivery Address",
+        city: orderDraftCity.trim() || "Hyderabad",
+        state: orderDraftState.trim() || "Telangana",
+        pincode: orderDraftPincode.trim() || "500033",
+        isDefault: false,
+      },
+      orderNote: orderDraftNote.trim() || undefined,
+      items: [
+        {
+          productId: prod.id,
+          variantId: variant.id,
+          name: prod.name,
+          variantLabel: variant.label,
+          sku: variant.sku,
+          quantity: qty,
+          unitPricePaise: variant.pricePaise,
+          isLiveAnimal: prod.flags.isLiveAnimal,
+          isMedicine: false,
+          image: prod.images[0] ?? "/images/hero-aquascape.jpg",
+        },
+      ],
+      subtotalPaise,
+      discountPaise: 0,
+      gstPaise,
+      packingChargePaise,
+      totalPaise: subtotalPaise + gstPaise + packingChargePaise,
+      statusHistory: [{ status: orderDraftStatus, at: shortTime, by: "Admin Manual Order" }],
+    };
+    createAdminOrder(newOrder);
+    addAudit(`Created manual order #${orderId} for ${newOrder.address.fullName}`);
+    showToast(`Created order #${orderId}`);
+    setOrderModalOpen(false);
+  };
+
+  const handleDeleteOrder = (orderId: string) => {
+    deleteOrder(orderId);
+    if (selectedOrderId === orderId) setSelectedOrderId(null);
+    addAudit(`Deleted order #${orderId}`);
+    showToast(`Deleted order #${orderId}`);
+  };
+
+  // Return Order Request CRUD handlers
+  const openCreateReturnModal = () => {
+    const firstEligibleOrder = orders.find((o) => !o.returnRequest) ?? orders[0];
+    setReturnEditMode(false);
+    setReturnTargetOrderId(firstEligibleOrder?.id ?? "");
+    setReturnStatus("Requested");
+    setReturnReason("");
+    setReturnRefundRupees(Math.round((firstEligibleOrder?.totalPaise ?? 50000) / 100));
+    setReturnPhotoName("return-package-photo.jpg");
+    setReturnAdminNotes("");
+    setReturnModalOpen(true);
+  };
+
+  const openEditReturnModal = (o: CustomerOrder) => {
+    if (!o.returnRequest) return;
+    setReturnEditMode(true);
+    setReturnTargetOrderId(o.id);
+    setReturnStatus(o.returnRequest.status);
+    setReturnReason(o.returnRequest.reason);
+    setReturnRefundRupees(Math.round((o.returnRequest.refundAmountPaise ?? o.totalPaise) / 100));
+    setReturnPhotoName(o.returnRequest.photoName);
+    setReturnAdminNotes(o.returnRequest.adminNotes ?? "");
+    setReturnModalOpen(true);
+  };
+
+  const handleSaveReturnModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returnTargetOrderId) {
+      showToast("Select an order first");
+      return;
+    }
+    const existingOrder = orders.find((o) => o.id === returnTargetOrderId);
+    const shortTime = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const req: ReturnRequest = {
+      id: existingOrder?.returnRequest?.id ?? `RET-${Math.floor(205 + Math.random() * 790)}`,
+      submittedAt: existingOrder?.returnRequest?.submittedAt ?? shortTime,
+      reason: returnReason.trim() || "Customer requested return inspection.",
+      status: returnStatus,
+      photoName: returnPhotoName.trim() || "return-package-photo.jpg",
+      refundAmountPaise: Math.max(0, Math.round(returnRefundRupees * 100)),
+      adminNotes: returnAdminNotes.trim() || undefined,
+    };
+    upsertReturnRequest(returnTargetOrderId, req);
+    addAudit(`${returnEditMode ? "Updated" : "Logged"} return request ${req.id} for #${returnTargetOrderId}`);
+    showToast(`${returnEditMode ? "Updated" : "Created"} return request ${req.id}`);
+    setReturnModalOpen(false);
+  };
+
+  const handleDeleteReturn = (orderId: string, returnId: string) => {
+    deleteReturnRequest(orderId);
+    addAudit(`Deleted return request ${returnId} on order #${orderId}`);
+    showToast(`Deleted return request ${returnId}`);
+  };
+
+  // Finance CRUD handlers
+  const openFinModal = (
+    kind: "invoice" | "payout" | "credit",
+    editId: string | null = null
+  ) => {
+    setFinModalKind(kind);
+    setFinEditId(editId);
+    if (kind === "invoice") {
+      const existing = editId ? gstInvoices.find((i) => i.id === editId) : undefined;
+      setFinFieldA(existing?.customer ?? "Vikram Reddy • Telangana");
+      setFinNumA(existing?.taxable ?? 5000);
+      setFinNumB(existing?.gst ?? 900);
+      setFinStatusField(existing?.status ?? "Pending Review");
+    } else if (kind === "payout") {
+      const existing = editId ? payouts.find((p) => p.id === editId) : undefined;
+      setFinFieldA(existing?.date ?? new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }));
+      setFinNumA(existing?.gross ?? 95000);
+      setFinNumB(existing?.fee ?? 1900);
+      setFinStatusField(existing?.status ?? "Pending Recon");
+    } else {
+      const existing = editId ? doaCreditNotes.find((c) => c.id === editId) : undefined;
+      setFinFieldA(existing?.order ?? "ORD-8850 • DOA-108");
+      setFinFieldB(existing?.reason ?? "Transit oxygen leak adjustment");
+      setFinNumA(existing?.amount ?? 750);
+      setFinStatusField(existing?.status ?? "Approved");
+    }
+  };
+
+  const handleSaveFinRow = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (finModalKind === "invoice") {
+      const id = finEditId ?? `INV-26-${1043 + gstInvoices.length}`;
+      const row: GstInvoiceRow = {
+        id,
+        customer: finFieldA.trim() || "Walk-in Customer",
+        taxable: Math.max(0, finNumA),
+        gst: Math.max(0, finNumB),
+        total: Math.max(0, finNumA) + Math.max(0, finNumB),
+        status: (finStatusField as GstInvoiceRow["status"]) || "Pending Review",
+      };
+      setGstInvoices((prev) =>
+        finEditId ? prev.map((x) => (x.id === finEditId ? row : x)) : [row, ...prev]
+      );
+      addAudit(`${finEditId ? "Updated" : "Created"} GST invoice ${id}`);
+      showToast(`${finEditId ? "Updated" : "Added"} invoice ${id}`);
+    } else if (finModalKind === "payout") {
+      const id = finEditId ?? `SET-${9085 + payouts.length}`;
+      const row: PayoutRow = {
+        id,
+        date: finFieldA.trim() || "08 Dec 2026",
+        gross: Math.max(0, finNumA),
+        fee: Math.max(0, finNumB),
+        net: Math.max(0, finNumA - finNumB),
+        status: (finStatusField as PayoutRow["status"]) || "Pending Recon",
+      };
+      setPayouts((prev) =>
+        finEditId ? prev.map((x) => (x.id === finEditId ? row : x)) : [row, ...prev]
+      );
+      addAudit(`${finEditId ? "Updated" : "Added"} settlement payout ${id}`);
+      showToast(`${finEditId ? "Updated" : "Added"} payout ${id}`);
+    } else if (finModalKind === "credit") {
+      const id = finEditId ?? `CN-2026-0${20 + doaCreditNotes.length}`;
+      const row: CreditNoteRow = {
+        id,
+        order: finFieldA.trim() || "SLA-1042",
+        reason: finFieldB.trim() || "Transit refund adjustment",
+        amount: Math.max(0, finNumA),
+        status: (finStatusField as CreditNoteRow["status"]) || "Approved",
+      };
+      setDoaCreditNotes((prev) =>
+        finEditId ? prev.map((x) => (x.id === finEditId ? row : x)) : [row, ...prev]
+      );
+      addAudit(`${finEditId ? "Updated" : "Issued"} credit note ${id}`);
+      showToast(`${finEditId ? "Updated" : "Issued"} credit note ${id}`);
+    }
+    setFinModalKind(null);
+  };
+
+  const handleDeleteFinRow = (kind: "invoice" | "payout" | "credit", id: string) => {
+    if (kind === "invoice") setGstInvoices((prev) => prev.filter((x) => x.id !== id));
+    if (kind === "payout") setPayouts((prev) => prev.filter((x) => x.id !== id));
+    if (kind === "credit") setDoaCreditNotes((prev) => prev.filter((x) => x.id !== id));
+    addAudit(`Deleted ${kind} record ${id}`);
+    showToast(`Deleted ${id}`);
   };
 
   const allInventorySkus = useMemo(
@@ -962,7 +1187,7 @@ export default function AdminDashboardPage() {
         p.variants.map((v) => ({
           product: p,
           variant: v,
-          catName: categories.find((c) => c.slug === p.category)?.name.en ?? p.category,
+          catName: categories.find((c) => c.slug === p.category)?.name ?? p.category,
         }))
       ),
     [products, categories]
@@ -999,185 +1224,163 @@ export default function AdminDashboardPage() {
   };
 
   const pendingGstCount = gstInvoices.filter((i) => i.status === "Pending Review").length;
-  const openPurchaseOrdersCount = purchaseOrders.filter((p) => p.status !== "Received").length;
-
-  const totalDeathsToday = batches.reduce((s, b) => s + (b.mortalityCount > 0 ? 1 : 0), 0);
-  const doaOrders = orders.filter((o) => Boolean(o.doaClaim));
-  const openDoaClaims = doaOrders.filter((o) => o.doaClaim?.status === "Under Review").length;
-  const readyToApproveCount = batches.filter((b) => !b.approvedToSell).length;
+  const totalInventoryUnits = allInventorySkus.reduce((s, item) => s + item.variant.stock, 0);
+  const returnOrders = orders.filter((o) => Boolean(o.returnRequest));
+  const openReturnRequests = returnOrders.filter((o) => o.returnRequest?.status === "Requested").length;
+  const selectedOrderDetails = useMemo(
+    () => orders.find((o) => o.id === selectedOrderId) ?? null,
+    [orders, selectedOrderId]
+  );
   const ordersWaitingPacking = orders.filter(
     (o) => o.status === "Confirmed" || o.status === "In packing"
   ).length;
+  const packedOrShippedCount = orders.filter((o) =>
+    ["Packed", "Shipped", "Delivered"].includes(o.status)
+  ).length;
   const todayRevenuePaise = orders.reduce((s, o) => s + o.totalPaise, 0);
+  const activeCouponsCount = coupons.filter((c) => c.active).length;
 
-  const catalogMenuDefs: {
-    id: AdminMenu;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
-  }[] = [
-    { id: "products", label: "Products & Images", icon: Package, badge: products.length },
-    { id: "media", label: "Media Library", icon: Images, badge: mediaLibrary.length },
-    { id: "categories", label: "Categories", icon: FolderKanban, badge: categories.length },
-  ];
+  type SidebarSectionDef = {
+    heading: string;
+    items: {
+      id: AdminMenu;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+      badge?: number;
+    }[];
+  };
 
-  const opsMenuDefs: {
-    id: AdminMenu;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
-  }[] = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "livestock", label: "Livestock & Quarantine", icon: Fish, badge: batches.length },
-    { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
-    { id: "doa", label: "DOA Claims & Refunds", icon: RotateCcw, badge: openDoaClaims },
-    { id: "inventory", label: "Inventory & Suppliers", icon: Boxes, badge: lowStockVariants.length },
-    { id: "finance", label: "GST & Financials", icon: IndianRupee, badge: pendingGstCount },
-    { id: "marketing", label: "Marketing & CRM", icon: Tag, badge: promoCodes.filter((p) => p.active).length },
-    { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
-    { id: "content", label: "Content (EN/TE)", icon: FileEdit },
-    { id: "settings", label: "Staff & Permissions", icon: Users, badge: staffMembers.filter((s) => s.active).length },
+  const sidebarSections: SidebarSectionDef[] = [
+    {
+      heading: "CATALOG & MEDIA",
+      items: [
+        { id: "products", label: "Products & Items", icon: Package, badge: products.length },
+        { id: "categories", label: "Categories", icon: FolderKanban, badge: categories.length },
+        { id: "media", label: "Media Library", icon: Images, badge: mediaLibrary.length },
+      ],
+    },
+    {
+      heading: "STORE OPERATIONS",
+      items: [
+        { id: "inventory", label: "Inventory Management", icon: Boxes, badge: lowStockVariants.length },
+        { id: "orders", label: "Orders & Packing", icon: ClipboardCheck, badge: ordersWaitingPacking },
+        { id: "doa", label: "Claims & Returns", icon: RotateCcw, badge: openReturnRequests },
+      ],
+    },
+    {
+      heading: "FINANCE & ANALYTICS",
+      items: [
+        { id: "finance", label: "GST & Finance", icon: IndianRupee, badge: pendingGstCount },
+        { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
+      ],
+    },
+    {
+      heading: "COUPONS & OFFERS",
+      items: [
+        { id: "coupons", label: "Coupon Management", icon: Tag, badge: activeCouponsCount },
+      ],
+    },
+    {
+      heading: "SYSTEM ADMINISTRATION",
+      items: [
+        { id: "settings", label: "Settings & Audit", icon: Settings },
+      ],
+    },
   ];
 
   const currentViewMeta = VIEW_TITLES[currentMenu];
 
+  const renderNavButton = (item: SidebarSectionDef["items"][number]) => {
+    const Icon = item.icon;
+    const active = currentMenu === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => {
+          setActiveMenu(item.id);
+          setSearchTerm("");
+          setMobileNavOpen(false);
+        }}
+        className={`w-full min-h-[34px] py-1.5 flex items-center justify-between gap-2 px-2.5 rounded-[10px] text-[12.5px] font-medium transition-all cursor-pointer ${
+          active
+            ? "bg-gradient-to-b from-[#3B76F6] to-[#2864F0] text-white font-semibold shadow-[0_4px_12px_rgba(40,100,240,0.28),inset_0_1px_0_rgba(255,255,255,0.3)]"
+            : "text-[#334155] hover:bg-[#EFF6FF] hover:text-[#2864F0] border border-transparent"
+        }`}
+      >
+        <span className="flex items-center gap-2 min-w-0 text-left">
+          <Icon
+            className={`w-[16px] h-[16px] shrink-0 ${
+              active ? "text-white" : "text-[#64748B]"
+            }`}
+          />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {typeof item.badge === "number" && item.badge > 0 && (
+          <span
+            className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums shrink-0 ${
+              active
+                ? "bg-white/20 text-white border border-white/30"
+                : "bg-[#EFF6FF] text-[#2864F0]"
+            }`}
+          >
+            {item.badge}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   const renderSidebarNav = () => (
-    <div className="flex flex-col h-full">
-      <div className="p-5 flex items-center gap-3 border-b border-white/10">
-        <div className="w-10 h-10 rounded-xl bg-[#17675F] flex items-center justify-center text-[#B5DED7] shrink-0">
-          <Fish className="w-5 h-5" />
+    <div className="flex flex-col h-full glossy-sidebar text-[#0F172A]">
+      {/* Centered Top Logo */}
+      <div className="px-3 py-2.5 flex flex-col items-center justify-center text-center gap-1 border-b border-[#E2E8F0] shrink-0 bg-white/90">
+        <div className="w-9 h-9 rounded-[10px] bg-gradient-to-b from-[#EFF6FF] to-[#DBEAFE] border border-[#BFDBFE] flex items-center justify-center text-[#2864F0] shrink-0 shadow-[0_3px_10px_rgba(40,100,240,0.14),inset_0_1px_0_rgba(255,255,255,1)]">
+          <Fish className="w-[18px] h-[18px]" />
         </div>
         <div className="min-w-0">
-          <p className="font-headline font-bold text-white text-sm leading-tight truncate">
+          <p className="font-bold text-[#0F172A] text-[13.5px] leading-tight truncate">
             Sea Land Admin
           </p>
-          <p className="text-[11px] text-[#B5DED7]/80 font-medium truncate">
-            Products &amp; Media
+          <p className="text-[11px] text-[#64748B] font-medium truncate">
+            Operations &amp; Catalog
           </p>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {catalogMenuDefs.some((m) => allowedMenus.includes(m.id)) && (
-          <div className="space-y-1">
-            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#B5DED7]/60 mb-2">
-              Catalog &amp; Media
+      {/* Navigation Sections */}
+      <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-[10px]">
+        <div className="space-y-0.5">
+          {renderNavButton({ id: "dashboard", label: "Dashboard", icon: LayoutDashboard })}
+        </div>
+
+        {sidebarSections.map((sec) => (
+          <div key={sec.heading} className="space-y-[3px]">
+            <p className="px-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B] mb-1 text-left">
+              {sec.heading}
             </p>
-            {catalogMenuDefs
-              .filter((m) => allowedMenus.includes(m.id))
-              .map((m) => {
-                const Icon = m.icon;
-                const active = currentMenu === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveMenu(m.id);
-                      setMobileNavOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
-                      active
-                        ? "bg-[#17675F] text-white font-semibold shadow-sm"
-                        : "text-white/75 hover:bg-white/10 hover:text-white"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <Icon className="w-4 h-4 shrink-0 text-[#B5DED7]" />
-                      <span className="truncate">{m.label}</span>
-                    </span>
-                    {typeof m.badge === "number" && (
-                      <span className="text-[10px] font-mono bg-white/15 text-[#B5DED7] px-2 py-0.5 rounded-full">
-                        {m.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-
-            {allowedMenus.includes("products") && (
-              <button
-                type="button"
-                onClick={() => {
-                  openAddProductModal();
-                  setMobileNavOpen(false);
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#B5DED7] hover:bg-white/10 transition cursor-pointer"
-              >
-                <PlusCircle className="w-4 h-4 shrink-0" />
-                <span>Add New Item</span>
-              </button>
-            )}
+            {sec.items.map(renderNavButton)}
           </div>
-        )}
-
-        <div className="space-y-1">
-          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#B5DED7]/60 mb-2">
-            Store Operations
-          </p>
-          {opsMenuDefs
-            .filter((m) => allowedMenus.includes(m.id))
-            .map((m) => {
-              const Icon = m.icon;
-              const active = currentMenu === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveMenu(m.id);
-                    setSearchTerm("");
-                    setMobileNavOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
-                    active
-                      ? "bg-[#17675F] text-white font-semibold shadow-sm"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <Icon className="w-4 h-4 shrink-0 text-[#B5DED7]" />
-                    <span className="truncate">{m.label}</span>
-                  </span>
-                  {typeof m.badge === "number" && m.badge > 0 && (
-                    <span className="text-[10px] font-mono bg-white/15 text-[#B5DED7] px-2 py-0.5 rounded-full">
-                      {m.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-        </div>
+        ))}
       </div>
 
-      <div className="p-4 border-t border-white/10 space-y-2.5">
-        <div className="space-y-1">
-          <label className="text-[10px] uppercase tracking-wider text-[#B5DED7]/70 font-bold block">
-            Staff Role Preview
-          </label>
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as StaffRole)}
-            className="w-full bg-[#17675F] border border-white/20 text-white text-xs font-semibold px-2.5 py-2 rounded-lg focus:outline-none"
-            aria-label="Preview staff role permissions"
-          >
-            <option value="Super Admin">Super Admin</option>
-            <option value="Livestock Manager">Livestock Manager</option>
-            <option value="Packer">Packer</option>
-            <option value="Finance Manager">Finance Manager</option>
-          </select>
-        </div>
-
-        <div className="pt-1 border-t border-white/10 flex items-center justify-between text-[11px]">
-          <span className="text-[#B5DED7]/80">Logged in as Admin</span>
-          <span className="font-mono text-white">admin@sealand.in</span>
+      {/* Bottom Profile Section */}
+      <div className="mt-auto p-2.5 border-t border-[#E2E8F0] space-y-1.5 shrink-0 bg-white/95">
+        <div className="flex items-center gap-2 px-1">
+          <div className="w-7 h-7 rounded-full bg-gradient-to-b from-[#3B76F6] to-[#2864F0] text-white flex items-center justify-center text-[11px] font-bold shrink-0 shadow-xs">
+            SA
+          </div>
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold text-[#0F172A] truncate">Store Admin</p>
+            <p className="text-[11px] text-[#64748B] truncate">{storeConfig.supportEmail}</p>
+          </div>
         </div>
 
         <Link
           href="/"
-          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition"
+          className="glossy-btn-white flex items-center justify-center gap-1.5 w-full h-[34px] px-3 rounded-[9px] border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold transition-colors"
         >
-          <ExternalLink className="w-3.5 h-3.5 text-[#B5DED7]" />
+          <ExternalLink className="w-3.5 h-3.5 text-[#2864F0]" />
           <span>View Live Store</span>
         </Link>
       </div>
@@ -1185,22 +1388,22 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F7FBFA] flex flex-col lg:flex-row">
-      {/* Desktop Deep Ocean Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-[#123E46] text-white shrink-0 sticky top-0 h-screen">
+    <div className="min-h-screen bg-transparent text-[#0F172A] flex flex-col lg:flex-row overflow-x-clip">
+      {/* Desktop Fixed 252px Glossy White Sidebar */}
+      <aside className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:w-[252px] lg:flex-col glossy-sidebar border-r border-[#E2E8F0] z-40">
         {renderSidebarNav()}
       </aside>
 
-      {/* Mobile Drawer Sidebar */}
+      {/* Tablet / Mobile Collapsible Sidebar */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileNavOpen(false)} />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#123E46] text-white h-full shadow-2xl">
+          <div className="fixed inset-0 bg-[#0F172A]/35 backdrop-blur-[2px]" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative z-10 w-[258px] glossy-sidebar border-r border-[#E2E8F0] h-full shadow-lg">
             <button
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close admin menu"
-              className="absolute top-4 right-3 w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center cursor-pointer"
+              className="absolute top-3.5 right-3 z-20 w-8 h-8 rounded-full bg-white hover:bg-[#EFF6FF] border border-[#CBD5E1] text-[#0F172A] flex items-center justify-center cursor-pointer transition-colors shadow-xs"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1210,284 +1413,226 @@ export default function AdminDashboardPage() {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Stitch Top Bar */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#BEC9C6] px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-[252px]">
+        {/* Clean Sticky Glossy White Header (64px) — No Alerts ON / Upload Image / Add New Product buttons */}
+        <header className="sticky top-0 z-30 glossy-header border-b border-[#E2E8F0] px-4 sm:px-6 lg:px-[32px] h-[64px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open admin menu"
-              className="lg:hidden w-9 h-9 rounded-lg border border-[#BEC9C6] bg-[#F7FBFA] flex items-center justify-center text-[#123E46] cursor-pointer"
+              className="lg:hidden w-9 h-9 rounded-[9px] border border-[#CBD5E1] bg-white hover:bg-[#EFF6FF] flex items-center justify-center text-[#0F172A] cursor-pointer transition-colors"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <Link
-              href="/"
-              className="lg:hidden inline-flex items-center gap-1 text-xs font-semibold text-[#004E47] hover:underline shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" /> Store
-            </Link>
             <div className="min-w-0">
-              <h1 className="font-headline font-bold text-base sm:text-xl text-[#191C1C] truncate">
+              <div className="flex items-center gap-1.5 text-[12px] text-[#64748B] leading-none mb-0.5">
+                <Link href="/" className="hover:text-[#2864F0] transition-colors">
+                  Store
+                </Link>
+                <span>/</span>
+                <span>Admin</span>
+                <span>/</span>
+                <span className="text-[#2864F0] font-semibold truncate">{currentViewMeta.title}</span>
+              </div>
+              <h1 className="text-[19px] sm:text-[24px] font-bold text-[#0F172A] leading-tight truncate">
                 {currentViewMeta.title}
               </h1>
-              <p className="text-[11px] text-[#3F4947] hidden md:block truncate">
-                {currentViewMeta.subtitle}
-              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setLiveAlertSound((v) => !v);
-                showToast(!liveAlertSound ? "New order sound alert ON" : "Sound alert muted");
-              }}
-              className={`hidden xl:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full border cursor-pointer transition ${
-                liveAlertSound
-                  ? "bg-[#C9E6E0]/60 border-[#BEC9C6] text-[#123E46]"
-                  : "bg-[#F0F6F5] border-[#BEC9C6] text-[#3F4947]"
-              }`}
-            >
-              <Bell className="w-3.5 h-3.5" />
-              <span>{liveAlertSound ? "Alert ON" : "Muted"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                openImageModal({
-                  kind: "upload",
-                  id: "media-library",
-                  title: "Media Library",
-                })
-              }
-              className="inline-flex items-center gap-1.5 border border-[#BEC9C6] bg-white hover:bg-[#F0F6F5] text-[#191C1C] font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-4 py-2 rounded-full transition cursor-pointer"
-            >
-              <UploadCloud className="w-4 h-4 text-[#004E47]" />
-              <span className="hidden sm:inline">Upload Image</span>
-            </button>
-
-            {currentMenu === "analytics" && allowedMenus.includes("analytics") ? (
-              <button
-                type="button"
-                onClick={handleScheduleDigest}
-                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
-              >
-                <Bell className="w-4 h-4" />
-                <span>Schedule Weekly Digest</span>
-              </button>
-            ) : currentMenu === "marketing" && allowedMenus.includes("marketing") ? (
-              <button
-                type="button"
-                onClick={() => setPromoModalOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create Promo Code</span>
-              </button>
-            ) : currentMenu === "settings" && allowedMenus.includes("settings") ? (
-              <button
-                type="button"
-                onClick={() => setInviteModalOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Invite Staff Member</span>
-              </button>
-            ) : currentMenu === "finance" && allowedMenus.includes("finance") ? (
-              <button
-                type="button"
-                onClick={handleMarkGstrReady}
-                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Mark GSTR-1 Ready</span>
-              </button>
-            ) : currentMenu === "inventory" && allowedMenus.includes("inventory") ? (
-              <button
-                type="button"
-                onClick={() => handleCreatePo()}
-                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>New Purchase Order</span>
-              </button>
-            ) : (currentMenu === "livestock" || currentMenu === "orders" || currentMenu === "doa") &&
-            allowedMenus.includes("livestock") ? (
-              <button
-                type="button"
-                onClick={() => setBatchModalOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Log Quarantine Batch</span>
-              </button>
-            ) : (
-              allowedMenus.includes("products") && (
-                <button
-                  type="button"
-                  onClick={openAddProductModal}
-                  className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white font-label font-semibold text-xs sm:text-sm px-3.5 sm:px-5 py-2 rounded-full shadow-sm transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add New Product</span>
-                </button>
-              )
-            )}
+          <div className="hidden sm:flex items-center gap-3 shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#2864F0] text-[12px] font-semibold">
+              <span className="w-2 h-2 rounded-full bg-[#2864F0]" />
+              {storeConfig.storeName} Console
+            </span>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-[32px] lg:py-[28px] max-w-[1500px] w-full mx-auto space-y-[24px]">
           {/* Quick KPI Summary Strip for Catalog/Media/Categories views */}
           {(currentMenu === "products" || currentMenu === "media" || currentMenu === "categories") && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">Total Products</p>
-                  <p className="text-2xl font-bold text-[#191C1C] font-mono tabular-nums mt-0.5">
+                  <p className="text-[13px] font-medium text-[#64748B]">Total Products</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                     {products.length}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#2864F0] flex items-center justify-center shrink-0">
                   <Package className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#2864F0]" />
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">In Stock</p>
-                  <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                  <p className="text-[13px] font-medium text-[#64748B]">In Stock</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                     {inStockCount}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-[#D1FAE5] text-[#15966B] flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#15966B]" />
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">Low / Out of Stock</p>
-                  <p className="text-2xl font-bold text-[#884C36] font-mono tabular-nums mt-0.5">
+                  <p className="text-[13px] font-medium text-[#64748B]">Low / Out of Stock</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                     {lowOrOutCount}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-[#FEF3C7] text-[#E99A27] flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#E99A27]" />
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">Media Library Photos</p>
-                  <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                  <p className="text-[13px] font-medium text-[#64748B]">Media Library Photos</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                     {mediaLibrary.length}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-[#DBEAFE] text-[#2864F0] flex items-center justify-center shrink-0">
                   <Images className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#3B82F6]" />
               </div>
             </div>
           )}
 
-          {/* Operations KPI Summary Strip for Livestock/Orders/DOA views (Stitch Design) */}
-          {(currentMenu === "livestock" || currentMenu === "orders" || currentMenu === "doa") && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">Active Quarantine Batches</p>
-                  <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                    {batches.length}
+          {/* Operations KPI Summary Strip for Orders / DOA views */}
+          {(currentMenu === "orders" || currentMenu === "doa") && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#64748B] truncate">Total Orders</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                    {orders.length}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
-                  <Fish className="w-5 h-5" />
+                <div className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#2864F0] flex items-center justify-center shrink-0">
+                  <ClipboardCheck className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#2864F0]" />
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">Ready to Approve</p>
-                  <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
-                    {readyToApproveCount}
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#64748B] truncate">Packed &amp; Dispatched</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                    {packedOrShippedCount}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-[#D1FAE5] text-[#15966B] flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#15966B]" />
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">Orders Awaiting Pack</p>
-                  <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#64748B] truncate">Awaiting Packing</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                     {ordersWaitingPacking}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
-                  <ClipboardCheck className="w-5 h-5" />
+                <div className="w-11 h-11 rounded-full bg-[#DBEAFE] text-[#2864F0] flex items-center justify-center shrink-0">
+                  <Package className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#3B82F6]" />
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-[#3F4947]">Open DOA Claims</p>
-                  <p className="text-2xl font-bold text-[#884C36] font-mono tabular-nums mt-0.5">
-                    {openDoaClaims}
+              <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#64748B] truncate">Return Requests</p>
+                  <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                    {openReturnRequests}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-[#FEE2E2] text-[#E54848] flex items-center justify-center shrink-0">
                   <RotateCcw className="w-5 h-5" />
                 </div>
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#E54848]" />
               </div>
             </div>
           )}
 
-          {/* VIEW 1: PRODUCTS & IMAGE ASSIGNMENT TABLE (Stitch Design) */}
+          {/* VIEW 1: PRODUCTS & IMAGE ASSIGNMENT TABLE */}
           {currentMenu === "products" && (
-            <div className="space-y-4">
-              {/* Filter & Search Bar */}
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="relative flex-1 max-w-md">
-                  <Search className="w-4 h-4 text-[#3F4947] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search by product name, SKU, or spec..."
-                    className="w-full rounded-full border border-[#BEC9C6] bg-[#F0F6F5] pl-10 pr-4 py-2 text-sm text-[#191C1C] focus:bg-white focus:border-[#004E47] focus:outline-none"
-                  />
-                </div>
+            <div className="space-y-[24px]">
+              {/* Filter & Search + Products CRUD Toolbar */}
+              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-[14px] flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                  <div className="relative flex-1 min-w-[175px] xl:max-w-[240px]">
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Search name, SKU, spec..."
+                      className="w-full h-[38px] rounded-[20px] border border-[#CBD5E1] bg-white pl-9 pr-3.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#2864F0] focus:outline-none"
+                    />
+                  </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
                   <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="rounded-full border border-[#BEC9C6] bg-[#F0F6F5] px-4 py-2 text-sm text-[#191C1C] focus:border-[#004E47] focus:outline-none"
+                    className="py-[8px] leading-[20px] rounded-[20px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                     aria-label="Filter products by category"
                   >
                     <option value="all">All Categories ({products.length})</option>
                     {categories.map((c) => (
                       <option key={c.slug} value={c.slug}>
-                        {c.name.en}
+                        {c.name}
                       </option>
                     ))}
                   </select>
+
+                  <select
+                    value={availabilityFilter}
+                    onChange={(e) => setAvailabilityFilter(e.target.value)}
+                    className="py-[8px] leading-[20px] rounded-[20px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                    aria-label="Filter products by availability"
+                  >
+                    <option value="all">All Availability</option>
+                    <option value="in_stock">In Stock (&gt;4)</option>
+                    <option value="low_stock">Low Stock (1-4)</option>
+                    <option value="out_of_stock">Out of Stock (0)</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openImageModal({
+                        kind: "upload",
+                        id: "media-library",
+                        title: "Media Library",
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 h-[36px] px-3 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <UploadCloud className="w-4 h-4 text-[#2864F0]" />
+                    <span>Upload Image</span>
+                  </button>
 
                   <button
                     type="button"
                     onClick={() =>
                       exportCsv(
                         "sea-land-products.csv",
-                        ["ID", "Name (EN)", "Name (TE)", "Category", "HSN", "Price (INR)", "Stock", "Image"],
+                        ["ID", "Name", "Category", "HSN", "Price (INR)", "Stock", "Image"],
                         filteredProducts.map((p) => [
                           p.id,
-                          p.name.en,
-                          p.name.te,
+                          p.name,
                           p.category,
                           p.taxClassHsn,
                           p.variants[0].pricePaise / 100,
@@ -1496,40 +1641,54 @@ export default function AdminDashboardPage() {
                         ])
                       )
                     }
-                    className="inline-flex items-center gap-1.5 bg-[#123E46] hover:bg-[#17675F] text-white text-xs font-semibold px-4 py-2.5 rounded-full cursor-pointer transition"
+                    className="inline-flex items-center gap-1.5 h-[36px] px-3 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-4 h-4 text-[#64748B]" />
                     <span>Export CSV</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={openAddProductModal}
+                    className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[9px] glossy-btn-primary text-white text-[12.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Product</span>
                   </button>
                 </div>
               </div>
 
-              {/* Products & Image Assignment Table */}
-              <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden shadow-xs">
-                <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                  <h2 className="font-title font-bold text-sm text-[#191C1C]">
+              {/* Enterprise Product Table */}
+              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                  <h2 className="text-[16px] font-semibold text-[#0F172A]">
                     Products &amp; Image Assignment ({filteredProducts.length})
                   </h2>
-                  <span className="text-xs text-[#3F4947]">
-                    Click <strong className="text-[#004E47]">Change Image</strong> to swap photos live across the storefront
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[12px] text-[#64748B]">
+                      Full CRUD enabled: add, edit fields, swap imagery, quick-adjust stock, or delete
+                    </span>
+                    <span className="lg:hidden text-[11px] font-medium text-[#2864F0] bg-[#EFF6FF] px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                      Scroll table →
+                    </span>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-[#F0F6F5] border-b border-[#BEC9C6] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                      <tr>
-                        <th className="py-3.5 px-4">Product &amp; Spec</th>
-                        <th className="py-3.5 px-4">Category</th>
-                        <th className="py-3.5 px-4">Price (₹)</th>
-                        <th className="py-3.5 px-4">Availability</th>
-                        <th className="py-3.5 px-4 text-right">Actions</th>
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                      <tr className="h-[48px] text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B] whitespace-nowrap">
+                        <th className="px-4">Product &amp; Spec</th>
+                        <th className="px-2.5">Category</th>
+                        <th className="px-2.5">Price (₹)</th>
+                        <th className="px-2.5">Stock &amp; Status</th>
+                        <th className="px-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E8F1EF]">
+                    <tbody className="divide-y divide-[#E2E8F0]">
                       {filteredProducts.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-12 text-center text-sm text-[#3F4947]">
+                          <td colSpan={5} className="py-12 text-center text-[13px] text-[#64748B]">
                             No products match your search or filter.
                           </td>
                         </tr>
@@ -1539,38 +1698,41 @@ export default function AdminDashboardPage() {
                           const totalStock = p.variants.reduce((s, v) => s + v.stock, 0);
                           const avail = getAvailabilityMeta(totalStock);
                           return (
-                            <tr key={p.id} className="hover:bg-[#F7FBFA] transition">
-                              <td className="py-3.5 px-4">
-                                <div className="flex items-center gap-3.5">
+                            <tr key={p.id} className="h-[78px] bg-white hover:bg-[#F8FAFD] transition-colors">
+                              <td className="px-4 py-3 max-w-[240px]">
+                                <div className="flex items-center gap-3">
                                   <button
                                     type="button"
                                     onClick={() =>
                                       openImageModal({
                                         kind: "product",
                                         id: p.id,
-                                        title: p.name.en,
+                                        title: p.name,
                                         currentImage: p.images[0],
                                       })
                                     }
-                                    className="relative group w-14 h-14 rounded-xl overflow-hidden border border-[#BEC9C6] bg-[#F0F6F5] shrink-0 cursor-pointer"
+                                    className="relative group w-[50px] h-[50px] rounded-[10px] overflow-hidden border border-[#E2E8F0] bg-[#F3F5F9] shrink-0 cursor-pointer"
                                     title="Click to change product image"
                                   >
                                     <img
                                       src={p.images[0]}
-                                      alt={p.name.en}
+                                      alt={p.name}
                                       className="w-full h-full object-cover"
                                     />
-                                    <span className="absolute inset-0 bg-[#123E46]/65 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white">
+                                    <span className="absolute inset-0 bg-[#2864F0]/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                                       <Camera className="w-4 h-4" />
                                     </span>
                                   </button>
                                   <div className="min-w-0">
-                                    <p className="font-semibold text-[#191C1C] leading-snug">
-                                      {p.name.en}
+                                    <p
+                                      className="text-[13.5px] font-semibold text-[#0F172A] leading-snug truncate"
+                                      title={p.name}
+                                    >
+                                      {p.name}
                                     </p>
-                                    <p className="text-xs text-[#3F4947] line-clamp-1 mt-0.5">
-                                      {p.shortDesc.en} •{" "}
-                                      <span className="font-mono text-[#004E47]">
+                                    <p className="text-[11.5px] text-[#64748B] truncate mt-0.5" title={p.shortDesc}>
+                                      {p.shortDesc} •{" "}
+                                      <span className="font-mono text-[#2864F0] font-medium">
                                         {p.variants[0]?.sku}
                                       </span>
                                     </p>
@@ -1578,63 +1740,84 @@ export default function AdminDashboardPage() {
                                 </div>
                               </td>
 
-                              <td className="py-3.5 px-4">
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F0F6F5] border border-[#DFECEA] text-xs font-medium text-[#123E46]">
-                                  {cat?.name.en ?? p.category}
+                              <td className="px-2.5 py-3">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[11.5px] font-medium text-[#2864F0] whitespace-nowrap">
+                                  {cat?.name ?? p.category}
                                 </span>
                               </td>
 
-                              <td className="py-3.5 px-4 font-mono font-bold text-[#191C1C] tabular-nums">
+                              <td className="px-2.5 py-3 text-[13.5px] font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
                                 {formatPaise(p.variants[0].pricePaise)}
                               </td>
 
-                              <td className="py-3.5 px-4">
-                                <span
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${avail.pillClass}`}
-                                >
-                                  <span className={`w-1.5 h-1.5 rounded-full ${avail.dotClass}`} />
-                                  <span>
-                                    {avail.label} ({totalStock})
+                              <td className="px-2.5 py-3 whitespace-nowrap">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap ${avail.pillClass}`}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${avail.dotClass}`} />
+                                    <span>
+                                      {avail.label} ({totalStock})
+                                    </span>
                                   </span>
-                                </span>
+                                  <div className="inline-flex items-center rounded-[7px] border border-[#CBD5E1] bg-white overflow-hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickStockDelta(p, -1)}
+                                      className="w-6 h-6 text-[12px] font-bold text-[#475569] hover:bg-[#EFF6FF] hover:text-[#2864F0] cursor-pointer"
+                                      title="Decrease stock by 1"
+                                    >
+                                      -
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickStockDelta(p, 1)}
+                                      className="w-6 h-6 text-[12px] font-bold text-[#475569] hover:bg-[#EFF6FF] hover:text-[#2864F0] border-l border-[#CBD5E1] cursor-pointer"
+                                      title="Increase stock by 1"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
                               </td>
 
-                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1.5">
+                              <td className="px-4 py-3 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
                                   <button
                                     type="button"
                                     onClick={() =>
                                       openImageModal({
                                         kind: "product",
                                         id: p.id,
-                                        title: p.name.en,
+                                        title: p.name,
                                         currentImage: p.images[0],
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#C9E6E0]/70 hover:bg-[#C9E6E0] text-[#004E47] text-xs font-semibold transition cursor-pointer"
+                                    className="inline-flex items-center gap-1 h-[32px] px-2.5 rounded-[8px] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#2864F0] text-[12px] font-semibold transition-colors cursor-pointer"
+                                    title="Change image"
                                   >
                                     <ImagePlus className="w-3.5 h-3.5" />
-                                    <span className="hidden sm:inline">Change Image</span>
+                                    <span>Image</span>
                                   </button>
 
                                   <button
                                     type="button"
                                     onClick={() => openEditProductModal(p)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#BEC9C6] bg-white hover:bg-[#F0F6F5] text-[#191C1C] text-xs font-semibold transition cursor-pointer"
+                                    className="inline-flex items-center gap-1 h-[32px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold transition-colors cursor-pointer"
                                     title="Edit product"
                                   >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                    <span className="hidden md:inline">Edit</span>
+                                    <Pencil className="w-3.5 h-3.5 text-[#2864F0]" />
+                                    <span>Edit</span>
                                   </button>
 
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteProduct(p)}
-                                    className="inline-flex items-center justify-center p-1.5 rounded-lg border border-transparent hover:border-[#FFB4AB] hover:bg-[#FFDAD6] text-[#BA1A1A] transition cursor-pointer"
+                                    className="inline-flex items-center justify-center h-[32px] w-[32px] rounded-[8px] border border-[#E2E8F0] bg-white hover:border-[#FECACA] hover:bg-[#FEE2E2] text-[#E54848] transition-colors cursor-pointer"
                                     title="Delete product"
-                                    aria-label={`Delete ${p.name.en}`}
+                                    aria-label={`Delete ${p.name}`}
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash2 className="w-3.5 h-3.5" />
                                   </button>
                                 </div>
                               </td>
@@ -1649,63 +1832,97 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 2: MEDIA LIBRARY (Stitch Design) */}
+          {/* VIEW 2: MEDIA LIBRARY (FULL CRUD) */}
           {currentMenu === "media" && (
-            <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                    Store Media Library ({mediaLibrary.length} photos)
+                  <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                    Store Media Library ({filteredMedia.length} photos)
                   </h2>
-                  <p className="text-xs text-[#3F4947] mt-0.5">
-                    Verified local images and custom uploaded photos available across all products and categories.
+                  <p className="text-[12px] text-[#64748B] mt-0.5">
+                    Upload, rename, categorize, or remove media assets used across products and categories.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    openImageModal({
-                      kind: "upload",
-                      id: "media-library",
-                      title: "Media Library",
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer"
-                >
-                  <UploadCloud className="w-4 h-4" /> Upload New Photo
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={mediaSearch}
+                      onChange={(e) => setMediaSearch(e.target.value)}
+                      placeholder="Filter media..."
+                      className="h-[38px] rounded-[20px] border border-[#CBD5E1] bg-white pl-9 pr-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openImageModal({
+                        kind: "upload",
+                        id: "media-library",
+                        title: "Media Library",
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                  >
+                    <UploadCloud className="w-4 h-4" /> Upload New Photo
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                {mediaLibrary.map((m) => (
+                {filteredMedia.map((m) => (
                   <div
                     key={m.id}
-                    className="group rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] overflow-hidden flex flex-col hover:border-[#004E47] transition"
+                    className="rounded-[13px] border border-[#E2E8F0] bg-white overflow-hidden flex flex-col hover:border-[#2864F0] transition-colors shadow-2xs"
                   >
-                    <div className="aspect-square bg-[#E8F1EF] overflow-hidden relative">
+                    <div className="aspect-square bg-[#F3F5F9] overflow-hidden relative">
                       <img
                         src={m.url}
                         alt={m.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                    <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
                       <div>
-                        <p className="font-semibold text-xs text-[#191C1C] line-clamp-1">{m.name}</p>
-                        <p className="text-[11px] text-[#3F4947]">{m.categoryHint}</p>
+                        <p className="font-semibold text-[13px] text-[#0F172A] line-clamp-1">{m.name}</p>
+                        <p className="text-[11px] font-medium text-[#2864F0] bg-[#EFF6FF] inline-block px-2 py-0.5 rounded-full mt-1">
+                          {m.categoryHint}
+                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (typeof navigator !== "undefined" && navigator.clipboard && !m.url.startsWith("data:")) {
-                            navigator.clipboard.writeText(m.url).catch(() => {});
-                          }
-                          showToast(`Selected "${m.name}"`);
-                        }}
-                        className="mt-2 w-full py-1.5 rounded-lg bg-white border border-[#BEC9C6] hover:bg-[#C9E6E0]/50 text-[11px] font-semibold text-[#004E47] cursor-pointer"
-                      >
-                        Copy Asset Path
-                      </button>
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof navigator !== "undefined" && navigator.clipboard && !m.url.startsWith("data:")) {
+                              navigator.clipboard.writeText(m.url).catch(() => {});
+                            }
+                            showToast(`Copied "${m.name}" path`);
+                          }}
+                          className="flex-1 h-[32px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[12px] font-semibold text-[#0F172A] cursor-pointer transition-colors"
+                        >
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditMediaModal(m)}
+                          className="w-[32px] h-[32px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] flex items-center justify-center cursor-pointer"
+                          title="Edit media details"
+                          aria-label={`Edit ${m.name}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMedia(m)}
+                          className="w-[32px] h-[32px] rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                          title="Delete media asset"
+                          aria-label={`Delete ${m.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1713,62 +1930,115 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 3: CATEGORY MANAGEMENT (Stitch Design) */}
+          {/* VIEW 3: CATEGORY MANAGEMENT (FULL CRUD) */}
           {currentMenu === "categories" && (
-            <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                    Storefront Categories ({categories.length})
+                  <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                    Storefront Categories ({filteredCategories.length})
                   </h2>
-                  <p className="text-xs text-[#3F4947] mt-0.5">
-                    Update category cover imagery or add new aquarium departments. Changes appear immediately on `/` and `/shop`.
+                  <p className="text-[12px] text-[#64748B] mt-0.5">
+                    Create, edit, update cover imagery, or delete storefront departments.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setCategoryModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 bg-[#123E46] hover:bg-[#17675F] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" /> Add Category
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={categorySearch}
+                      onChange={(e) => setCategorySearch(e.target.value)}
+                      placeholder="Search categories..."
+                      className="h-[38px] rounded-[20px] border border-[#CBD5E1] bg-white pl-9 pr-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                  </div>
+                  <select
+                    value={categoryGroupFilter}
+                    onChange={(e) => setCategoryGroupFilter(e.target.value as "all" | CategoryGroup)}
+                    className="py-[8px] leading-[20px] rounded-[20px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">All Groups</option>
+                    <option value="livestock">Livestock</option>
+                    <option value="plant">Plant</option>
+                    <option value="equipment">Equipment</option>
+                    <option value="food">Food</option>
+                    <option value="medicine">Medicine</option>
+                    <option value="service">Service</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={openAddCategoryModal}
+                    className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" /> Add Category
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {categories.map((c) => {
+                {filteredCategories.map((c) => {
                   const count = products.filter((p) => p.category === c.slug).length;
                   return (
                     <div
                       key={c.slug}
-                      className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] p-4 flex items-center gap-4 hover:border-[#004E47] transition"
+                      className="rounded-[13px] border border-[#E2E8F0] bg-white p-4 flex flex-col justify-between gap-3 hover:border-[#2864F0] transition-colors shadow-2xs"
                     >
-                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#BEC9C6] bg-white shrink-0">
-                        <img
-                          src={c.image}
-                          alt={c.name.en}
-                          className="w-full h-full object-cover"
-                        />
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-[56px] h-[56px] rounded-[10px] overflow-hidden border border-[#E2E8F0] bg-[#F3F5F9] shrink-0">
+                          <img
+                            src={c.image}
+                            alt={c.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-semibold text-[14px] text-[#0F172A] truncate">{c.name}</p>
+                            <span className="px-2 py-0.5 rounded-full bg-[#F3F5F9] text-[#475569] text-[11px] font-semibold capitalize shrink-0">
+                              {c.group}
+                            </span>
+                          </div>
+                          <p className="text-[12px] text-[#64748B] line-clamp-2 mt-0.5">{c.description}</p>
+                        </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-bold text-sm text-[#191C1C] truncate">{c.name.en}</p>
-                        <p className="text-xs text-[#3F4947] truncate">{c.name.te}</p>
-                        <div className="flex items-center justify-between gap-2 mt-2">
-                          <span className="text-[11px] font-mono font-semibold text-[#004E47] bg-[#C9E6E0]/70 px-2 py-0.5 rounded-full">
-                            {count} items
-                          </span>
+
+                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0]">
+                        <span className="text-[12px] font-semibold text-[#2864F0] bg-[#EFF6FF] px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                          {count} {count === 1 ? "item" : "items"}
+                        </span>
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() =>
                               openImageModal({
                                 kind: "category",
                                 id: c.slug,
-                                title: c.name.en,
+                                title: c.name,
                                 currentImage: c.image,
                               })
                             }
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#004E47] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[8px] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[12px] font-semibold text-[#2864F0] cursor-pointer"
+                            title="Change cover image"
                           >
-                            <Camera className="w-3.5 h-3.5" /> Change Image
+                            <Camera className="w-3.5 h-3.5" /> Photo
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditCategoryModal(c)}
+                            className="inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[12px] font-semibold text-[#0F172A] cursor-pointer"
+                            title="Edit category"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-[#2864F0]" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(c)}
+                            className="w-[30px] h-[30px] rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                            title="Delete category"
+                            aria-label={`Delete ${c.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1781,48 +2051,62 @@ export default function AdminDashboardPage() {
 
           {/* VIEW 4: DASHBOARD */}
           {currentMenu === "dashboard" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div className="space-y-[24px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
                 {[
-                  { label: "Today's Revenue", val: formatPaise(todayRevenuePaise), sub: `${orders.length} orders`, tone: "text-[#123E46]" },
-                  { label: "Waiting for Packing", val: String(ordersWaitingPacking), sub: "Pick lists ready", tone: "text-[#004E47]" },
-                  { label: "Low-Stock Variants", val: String(lowStockVariants.length), sub: "≤ 4 units left", tone: "text-[#884C36]" },
-                  { label: "Open DOA / Deaths", val: `${openDoaClaims} DOA • ${totalDeathsToday} vat`, sub: "Priority check", tone: "text-rose-700" },
-                ].map((c) => (
-                  <div key={c.label} className="bg-white rounded-xl border border-[#BEC9C6] p-4">
-                    <p className="text-xs text-[#3F4947] font-semibold">{c.label}</p>
-                    <p className={`text-xl font-extrabold mt-1 font-mono ${c.tone}`}>{c.val}</p>
-                    <p className="text-[11px] text-slate-500 mt-1">{c.sub}</p>
-                  </div>
-                ))}
+                  { label: "Today's Revenue", val: formatPaise(todayRevenuePaise), sub: `${orders.length} total orders`, icon: IndianRupee, iconBg: "bg-[#EFF6FF] text-[#2864F0]", bar: "bg-[#2864F0]" },
+                  { label: "Waiting for Packing", val: String(ordersWaitingPacking), sub: "Pick lists ready", icon: ClipboardCheck, iconBg: "bg-[#DBEAFE] text-[#2864F0]", bar: "bg-[#3B82F6]" },
+                  { label: "Low-Stock SKUs", val: String(lowStockVariants.length), sub: "≤ 4 units left", icon: AlertTriangle, iconBg: "bg-[#FEF3C7] text-[#E99A27]", bar: "bg-[#E99A27]" },
+                  { label: "Active Coupons / Returns", val: `${activeCouponsCount} / ${openReturnRequests}`, sub: `${activeCouponsCount} promos • ${openReturnRequests} return requests`, icon: Tag, iconBg: "bg-[#E0E7FF] text-[#2864F0]", bar: "bg-[#2864F0]" },
+                ].map((c) => {
+                  const Icon = c.icon;
+                  return (
+                    <div
+                      key={c.label}
+                      className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-medium text-[#64748B] truncate">{c.label}</p>
+                        <p className="text-[24px] xl:text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2 whitespace-nowrap">
+                          {c.val}
+                        </p>
+                        <p className="text-[12px] text-[#64748B] mt-1.5 truncate">{c.sub}</p>
+                      </div>
+                      <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${c.iconBg}`}>
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className={`absolute inset-x-0 bottom-0 h-[3px] ${c.bar}`} />
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className="grid md:grid-cols-3 gap-4">
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
-                  <h3 className="font-bold text-sm text-[#123E46]">Sales by Day (₹)</h3>
-                  <div className="space-y-2">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-3 h-full flex flex-col justify-between">
+                  <h3 className="text-[16px] font-semibold text-[#0F172A]">Sales by Day (₹)</h3>
+                  <div className="space-y-3 flex-1 flex flex-col justify-center">
                     {[
                       { day: "Mon", pct: 48, amt: "₹14,200" },
                       { day: "Tue", pct: 62, amt: "₹18,450" },
                       { day: "Wed", pct: 74, amt: "₹22,100" },
                       { day: "Thu", pct: 91, amt: "₹28,900" },
                     ].map((d) => (
-                      <div key={d.day} className="space-y-1 text-xs">
-                        <div className="flex justify-between font-semibold">
+                      <div key={d.day} className="space-y-1 text-[12px]">
+                        <div className="flex justify-between font-semibold text-[#0F172A]">
                           <span>{d.day}</span>
-                          <span>{d.amt}</span>
+                          <span className="tabular-nums">{d.amt}</span>
                         </div>
-                        <div className="h-2 rounded-full bg-[#F0F6F5] overflow-hidden">
-                          <div className="h-full bg-[#17675F] rounded-full" style={{ width: `${d.pct}%` }} />
+                        <div className="h-2 rounded-full bg-[#EEF2FF] overflow-hidden">
+                          <div className="h-full bg-[#2864F0] rounded-full" style={{ width: `${d.pct}%` }} />
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
-                  <h3 className="font-bold text-sm text-[#123E46]">Top Categories</h3>
-                  <div className="space-y-2.5 text-xs">
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-3 h-full flex flex-col justify-between">
+                  <h3 className="text-[16px] font-semibold text-[#0F172A]">Top Categories</h3>
+                  <div className="space-y-3 text-[12px] flex-1 flex flex-col justify-center">
                     {[
                       { label: "Freshwater Fish", pct: 84 },
                       { label: "Filters & Pumps", pct: 68 },
@@ -1830,30 +2114,32 @@ export default function AdminDashboardPage() {
                       { label: "Aquatic Plants", pct: 49 },
                     ].map((cat) => (
                       <div key={cat.label} className="space-y-1">
-                        <div className="flex justify-between font-semibold">
-                          <span>{cat.label}</span>
-                          <span>{cat.pct}% share</span>
+                        <div className="flex justify-between gap-2 font-semibold text-[#0F172A]">
+                          <span className="truncate">{cat.label}</span>
+                          <span className="tabular-nums text-[#64748B] whitespace-nowrap shrink-0">{cat.pct}% share</span>
                         </div>
-                        <div className="h-2 rounded-full bg-[#F0F6F5] overflow-hidden">
-                          <div className="h-full bg-[#004E47] rounded-full" style={{ width: `${cat.pct}%` }} />
+                        <div className="h-2 rounded-full bg-[#EEF2FF] overflow-hidden">
+                          <div className="h-full bg-[#3B82F6] rounded-full" style={{ width: `${cat.pct}%` }} />
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-3">
-                  <h3 className="font-bold text-sm text-[#123E46]">Top Species</h3>
-                  <div className="space-y-2.5 text-xs">
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-3 h-full flex flex-col justify-between">
+                  <h3 className="text-[16px] font-semibold text-[#0F172A]">Top Species</h3>
+                  <div className="space-y-2.5 text-[13px]">
                     {[
                       { name: "Neon Tetra", units: "184 sold" },
                       { name: "Halfmoon Betta", units: "67 sold" },
                       { name: "Red Cherry Shrimp", units: "145 sold" },
                       { name: "Ocellaris Clownfish", units: "29 sold" },
                     ].map((sp) => (
-                      <div key={sp.name} className="flex items-center justify-between p-2 rounded-xl bg-[#F7FBFA]">
-                        <span className="font-bold text-[#123E46]">{sp.name}</span>
-                        <span className="text-[#004E47] font-semibold">{sp.units}</span>
+                      <div key={sp.name} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[9px] bg-[#F8FAFD] border border-[#E2E8F0]">
+                        <span className="font-semibold text-[#0F172A] truncate">{sp.name}</span>
+                        <span className="text-[12px] font-semibold text-[#2864F0] bg-[#EFF6FF] px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                          {sp.units}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -1862,634 +2148,667 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 5: LIVESTOCK QUARANTINE & BATCHES (Stitch Table) */}
-          {currentMenu === "livestock" && (
-            <div className="space-y-4">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                    Livestock Quarantine Batches ({batches.length})
-                  </h2>
-                  <p className="text-xs text-[#3F4947]">
-                    14-Day Quarantine Policy: No batch goes live on the storefront until mortality stabilizes and Livestock Manager approves.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setBatchModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold px-4 py-2 rounded-full cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Log Quarantine Batch
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportCsv(
-                        "livestock-batches.csv",
-                        ["Batch", "Species", "Vat Location", "Received", "Deaths", "Health Status", "Approved"],
-                        batches.map((b) => [
-                          b.batchCode,
-                          b.speciesName,
-                          b.tankLocation,
-                          b.quantityReceived,
-                          b.mortalityCount,
-                          b.healthStatus,
-                          b.approvedToSell ? "Yes" : "No",
-                        ])
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-4 py-2 rounded-full cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Export CSV
-                  </button>
-                </div>
-              </div>
+          {/* VIEW 6: INVENTORY MANAGEMENT ONLY */}
+          {currentMenu === "inventory" && (() => {
+            const qInv = invSearch.trim().toLowerCase();
+            const matchingInventorySkus = allInventorySkus.filter(({ product: p, variant: v, catName }) => {
+              if (invCategoryFilter !== "all" && p.category !== invCategoryFilter) return false;
+              if (stockFilter === "low" && (v.stock <= 0 || v.stock > 4)) return false;
+              if (stockFilter === "out" && v.stock > 0) return false;
+              if (stockFilter === "healthy" && v.stock <= 4) return false;
+              if (!qInv) return true;
+              return (
+                p.name.toLowerCase().includes(qInv) ||
+                v.sku.toLowerCase().includes(qInv) ||
+                catName.toLowerCase().includes(qInv) ||
+                p.brand.toLowerCase().includes(qInv)
+              );
+            });
+            const activeSkuEntry =
+              allInventorySkus.find((item) => `${item.product.id}::${item.variant.id}` === selectedSkuKey) ??
+              matchingInventorySkus[0] ??
+              allInventorySkus[0];
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                      <th className="py-3.5 px-4">Batch &amp; Species</th>
-                      <th className="py-3.5 px-4">Quarantine Bay</th>
-                      <th className="py-3.5 px-4">Day</th>
-                      <th className="py-3.5 px-4">Live / Mortality</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8F1EF]">
-                    {batches.map((b) => {
-                      const liveCount = Math.max(0, b.quantityReceived - b.mortalityCount);
-                      const statusBadge = b.approvedToSell
-                        ? "bg-[#B5DED7] text-[#123E46]"
-                        : b.healthStatus === "Treatment"
-                        ? "bg-[#FFDAD6] text-[#93000A]"
-                        : "bg-[#FFDBCF] text-[#52220F]";
-                      const statusText = b.approvedToSell
-                        ? "Approved for Sale"
-                        : b.healthStatus === "Treatment"
-                        ? "Treatment"
-                        : "In Quarantine";
-                      return (
-                        <tr key={b.id} className="hover:bg-[#F7FBFA] transition">
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-3">
-                              <img
-                                src={b.image ?? "/images/betta-fish.jpg"}
-                                alt={b.speciesName}
-                                className="w-12 h-12 rounded-lg object-cover border border-[#BEC9C6] bg-[#F0F6F5] shrink-0"
-                              />
-                              <div>
-                                <p className="font-semibold text-[#191C1C] leading-snug">{b.speciesName}</p>
-                                <p className="text-xs font-mono text-[#3F4947]">
-                                  {b.batchCode} • {b.supplier}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-xs font-semibold text-[#191C1C]">
-                            {b.tankLocation}
-                          </td>
-                          <td className="py-3.5 px-4 font-mono font-bold text-[#123E46] tabular-nums">
-                            {b.quarantineDay ?? 14}/14
-                          </td>
-                          <td className="py-3.5 px-4 font-mono text-xs tabular-nums whitespace-nowrap">
-                            <span className="text-[#17675F] font-semibold">{liveCount} live</span>
-                            <span className="mx-1.5 text-slate-400">•</span>
-                            <span className="text-[#BA1A1A] font-semibold">{b.mortalityCount} dead</span>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${statusBadge}`}>
-                              {statusText}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleRecordMortality(b.id)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#BEC9C6] bg-white hover:bg-[#FFDAD6]/40 text-[#191C1C] text-xs font-semibold cursor-pointer"
-                              >
-                                <Skull className="w-3.5 h-3.5 text-[#BA1A1A]" /> Log Death
-                              </button>
-                              {!b.approvedToSell ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleApproveBatch(b.id)}
-                                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
-                                >
-                                  <Check className="w-3.5 h-3.5" /> Approve
-                                </button>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#C9E6E0]/70 text-[#004E47] text-xs font-semibold">
-                                  <ShieldCheck className="w-3.5 h-3.5" /> Live
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* VIEW 6: INVENTORY & SUPPLIERS (Stitch Stock Levels, Suppliers & Purchase Orders) */}
-          {currentMenu === "inventory" && (
-            <div className="space-y-6">
-              {/* Inventory KPI Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Total Active SKUs</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                      {allInventorySkus.length}
-                    </p>
+            return (
+              <div className="space-y-[24px]">
+                {/* Inventory KPI Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+                  <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[13px] font-medium text-[#64748B]">Listed Products</p>
+                      <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                        {products.length}
+                      </p>
+                    </div>
+                    <div className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#2864F0] flex items-center justify-center shrink-0">
+                      <Package className="w-5 h-5" />
+                    </div>
+                    <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#2864F0]" />
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
-                    <Boxes className="w-5 h-5" />
+
+                  <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[13px] font-medium text-[#64748B]">Total Variant SKUs</p>
+                      <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                        {allInventorySkus.length}
+                      </p>
+                    </div>
+                    <div className="w-11 h-11 rounded-full bg-[#DBEAFE] text-[#2864F0] flex items-center justify-center shrink-0">
+                      <Boxes className="w-5 h-5" />
+                    </div>
+                    <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#3B82F6]" />
+                  </div>
+
+                  <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[13px] font-medium text-[#64748B]">Total Units On Hand</p>
+                      <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                        {totalInventoryUnits}
+                      </p>
+                    </div>
+                    <div className="w-11 h-11 rounded-full bg-[#D1FAE5] text-[#15966B] flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                    <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#15966B]" />
+                  </div>
+
+                  <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[13px] font-medium text-[#64748B]">Low / Out Stock SKUs</p>
+                      <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                        {lowStockVariants.length}
+                      </p>
+                    </div>
+                    <div className="w-11 h-11 rounded-full bg-[#FEE2E2] text-[#E54848] flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#E54848]" />
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Low Stock Alerts</p>
-                    <p className="text-2xl font-bold text-[#BA1A1A] font-mono tabular-nums mt-0.5">
-                      {lowStockVariants.length}
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#FFDAD6] text-[#93000A] flex items-center justify-center">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                </div>
+                {/* Search + Filter + Quick Select & Update Stock */}
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-4">
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                      <div className="relative flex-1 min-w-[200px] xl:max-w-[300px]">
+                        <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={invSearch}
+                          onChange={(e) => setInvSearch(e.target.value)}
+                          placeholder="Search all listed products or SKUs..."
+                          className="w-full h-[38px] rounded-[20px] border border-[#CBD5E1] bg-white pl-9 pr-3.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#2864F0] focus:outline-none"
+                        />
+                      </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Verified Suppliers</p>
-                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
-                      {SUPPLIERS_LIST.length}
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Open Purchase Orders</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                      {openPurchaseOrdersCount}
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
-                    <ClipboardCheck className="w-5 h-5" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Sub-Navigation Pills: Stock Levels | Suppliers | Purchase Orders */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      { id: "stock", label: `Stock Levels (${allInventorySkus.length})` },
-                      { id: "suppliers", label: `Suppliers (${SUPPLIERS_LIST.length})` },
-                      { id: "pos", label: `Purchase Orders (${purchaseOrders.length})` },
-                    ] as const
-                  ).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setInvTab(t.id)}
-                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                        invTab === t.id
-                          ? "bg-[#123E46] text-white"
-                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-
-                {invTab === "stock" && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setStockFilter("all")}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                        stockFilter === "all"
-                          ? "bg-[#004E47] text-white"
-                          : "bg-[#F0F6F5] text-[#191C1C]"
-                      }`}
-                    >
-                      All SKUs
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStockFilter("low")}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                        stockFilter === "low"
-                          ? "bg-[#004E47] text-white"
-                          : "bg-[#F0F6F5] text-[#191C1C]"
-                      }`}
-                    >
-                      Low Stock Only ({lowStockVariants.length})
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* SUB-TAB 1: STOCK LEVELS TABLE + STOCK MOVEMENT LEDGER */}
-              {invTab === "stock" && (
-                <div className="space-y-6">
-                  <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                      <h2 className="font-headline font-bold text-base sm:text-lg text-[#191C1C]">
-                        Warehouse Stock Levels
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          exportCsv(
-                            "warehouse-stock-levels.csv",
-                            ["SKU", "Product", "Variant", "Category", "On Hand", "Reorder At", "Unit Price (INR)"],
-                            allInventorySkus.map(({ product: p, variant: v, catName }) => [
-                              v.sku,
-                              p.name.en,
-                              v.label,
-                              catName,
-                              v.stock,
-                              4,
-                              v.pricePaise / 100,
-                            ])
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
+                      <select
+                        value={invCategoryFilter}
+                        onChange={(e) => setInvCategoryFilter(e.target.value)}
+                        className="py-[8px] leading-[20px] rounded-[20px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                        aria-label="Filter inventory by category"
                       >
-                        <Download className="w-3.5 h-3.5" /> Export Stock CSV
-                      </button>
+                        <option value="all">All Categories</option>
+                        {categories.map((c) => (
+                          <option key={c.slug} value={c.slug}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={stockFilter}
+                        onChange={(e) => setStockFilter(e.target.value as "all" | "healthy" | "low" | "out")}
+                        className="py-[8px] leading-[20px] rounded-[20px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                        aria-label="Filter inventory by stock status"
+                      >
+                        <option value="all">All Stock Levels ({allInventorySkus.length})</option>
+                        <option value="healthy">Healthy (&gt;4)</option>
+                        <option value="low">Low Stock (1-4)</option>
+                        <option value="out">Out of Stock (0)</option>
+                      </select>
                     </div>
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-sm">
-                        <thead>
-                          <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                            <th className="py-3 px-4">SKU &amp; Product</th>
-                            <th className="py-3 px-4">Category</th>
-                            <th className="py-3 px-4">On Hand</th>
-                            <th className="py-3 px-4">Reorder At</th>
-                            <th className="py-3 px-4">Selling Price</th>
-                            <th className="py-3 px-4">Status</th>
-                            <th className="py-3 px-4 text-right">Action</th>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportCsv(
+                          "inventory-stock-levels.csv",
+                          ["SKU", "Product", "Variant", "Category", "On Hand", "Unit Price (INR)"],
+                          matchingInventorySkus.map(({ product: p, variant: v, catName }) => [
+                            v.sku,
+                            p.name,
+                            v.label,
+                            catName,
+                            v.stock,
+                            v.pricePaise / 100,
+                          ])
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12.5px] font-semibold cursor-pointer transition-colors shrink-0"
+                    >
+                      <Download className="w-4 h-4 text-[#2864F0]" /> Export Stock CSV
+                    </button>
+                  </div>
+
+                  {/* Select & Update Stock Form */}
+                  <form
+                    onSubmit={handleQuickSelectStockSave}
+                    className="rounded-[12px] border border-[#DBEAFE] bg-[#EFF6FF]/60 p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+                  >
+                    <div className="md:col-span-5">
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                        Select Product &amp; Variant to Update ({matchingInventorySkus.length} listed)
+                      </label>
+                      <select
+                        value={
+                          activeSkuEntry
+                            ? `${activeSkuEntry.product.id}::${activeSkuEntry.variant.id}`
+                            : selectedSkuKey
+                        }
+                        onChange={(e) => handleSelectSkuForUpdate(e.target.value)}
+                        className="w-full py-[8px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                      >
+                        {(matchingInventorySkus.length > 0 ? matchingInventorySkus : allInventorySkus).map(
+                          ({ product: p, variant: v }) => (
+                            <option key={`${p.id}::${v.id}`} value={`${p.id}::${v.id}`}>
+                              {p.name} — {v.label} ({v.sku}) [Current: {v.stock}]
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                        New Stock Qty
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={quickStockQty}
+                        onChange={(e) => setQuickStockQty(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full h-[38px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono font-bold text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                        Update Note
+                      </label>
+                      <input
+                        type="text"
+                        value={quickStockNote}
+                        onChange={(e) => setQuickStockNote(e.target.value)}
+                        placeholder="Restock / audit count..."
+                        className="w-full h-[38px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[12.5px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <button
+                        type="submit"
+                        className="w-full h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer transition-colors"
+                      >
+                        Update Stock
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* All Listed Products Stock Table */}
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                    <div>
+                      <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                        All Listed Products Inventory ({matchingInventorySkus.length})
+                      </h2>
+                      <p className="text-[12px] text-[#64748B] mt-0.5">
+                        Click &quot;Select &amp; Edit&quot; on any listed SKU or adjust stock counts directly.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[48px] text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B] whitespace-nowrap">
+                          <th className="pl-4 pr-2.5">Listed Product &amp; SKU</th>
+                          <th className="px-2.5">Category</th>
+                          <th className="px-2.5">Price</th>
+                          <th className="px-2.5">On Hand</th>
+                          <th className="px-2.5">Status</th>
+                          <th className="pl-2.5 pr-4 text-right">Stock Controls</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0]">
+                        {matchingInventorySkus.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-10 text-center text-[13px] text-[#64748B]">
+                              No listed products match your search or stock filter.
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E8F1EF]">
-                          {allInventorySkus
-                            .filter(({ variant: v }) => (stockFilter === "low" ? v.stock <= 4 : true))
-                            .map(({ product: p, variant: v, catName }) => {
-                              const isLow = v.stock <= 4;
-                              return (
-                                <tr key={`${p.id}-${v.id}`} className="hover:bg-[#F7FBFA]">
-                                  <td className="py-3 px-4">
-                                    <div className="flex items-center gap-3">
-                                      <img
-                                        src={p.images[0]}
-                                        alt={p.name.en}
-                                        className="w-10 h-10 rounded-lg object-cover border border-[#BEC9C6] shrink-0"
-                                      />
-                                      <div>
-                                        <p className="font-semibold text-[#191C1C] leading-snug">
-                                          {p.name.en} <span className="text-xs font-normal text-[#3F4947]">({v.label})</span>
-                                        </p>
-                                        <p className="font-mono text-xs text-[#3F4947]">{v.sku}</p>
-                                      </div>
+                        ) : (
+                          matchingInventorySkus.map(({ product: p, variant: v, catName }) => {
+                            const skuKey = `${p.id}::${v.id}`;
+                            const isSelected = selectedSkuKey === skuKey;
+                            const avail = getAvailabilityMeta(v.stock);
+                            return (
+                              <tr
+                                key={skuKey}
+                                className={`h-[72px] transition-colors ${
+                                  isSelected ? "bg-[#EFF6FF]/60" : "bg-white hover:bg-[#F8FAFD]"
+                                }`}
+                              >
+                                <td className="pl-4 pr-2.5 py-3 max-w-[260px]">
+                                  <div className="flex items-center gap-3">
+                                    <img
+                                      src={p.images[0]}
+                                      alt={p.name}
+                                      className="w-[46px] h-[46px] rounded-[10px] object-cover border border-[#E2E8F0] shrink-0"
+                                    />
+                                    <div className="min-w-0">
+                                      <p className="text-[13.5px] font-semibold text-[#0F172A] leading-snug truncate" title={p.name}>
+                                        {p.name}
+                                      </p>
+                                      <p className="text-[11.5px] text-[#64748B] truncate">
+                                        {v.label} • <span className="font-mono text-[#2864F0] font-medium">{v.sku}</span>
+                                      </p>
                                     </div>
-                                  </td>
-                                  <td className="py-3 px-4 text-xs text-[#3F4947]">{catName}</td>
-                                  <td className="py-3 px-4 font-mono font-bold text-[#191C1C] tabular-nums">
-                                    {v.stock}
-                                  </td>
-                                  <td className="py-3 px-4 font-mono text-xs text-[#3F4947] tabular-nums">4</td>
-                                  <td className="py-3 px-4 font-mono font-semibold text-[#123E46] tabular-nums">
-                                    {formatPaise(v.pricePaise)}
-                                  </td>
-                                  <td className="py-3 px-4">
-                                    <span
-                                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
-                                        isLow
-                                          ? "bg-[#FFDAD6] text-[#93000A]"
-                                          : "bg-[#C9E6E0] text-[#123E46]"
-                                      }`}
+                                  </div>
+                                </td>
+                                <td className="px-2.5 py-3">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[11.5px] font-medium text-[#2864F0] whitespace-nowrap">
+                                    {catName}
+                                  </span>
+                                </td>
+                                <td className="px-2.5 py-3 font-mono text-[13.5px] font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
+                                  {formatPaise(v.pricePaise)}
+                                </td>
+                                <td className="px-2.5 py-3 font-mono text-[14px] font-bold text-[#0F172A] tabular-nums">
+                                  {v.stock}
+                                </td>
+                                <td className="px-2.5 py-3 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${avail.pillClass}`}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${avail.dotClass}`} />
+                                    <span>{avail.label}</span>
+                                  </span>
+                                </td>
+                                <td className="pl-2.5 pr-4 py-3 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSelectSkuForUpdate(skuKey)}
+                                      className="h-[32px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] text-[12px] font-semibold cursor-pointer transition-colors"
                                     >
-                                      {isLow ? "Low Stock" : "Healthy"}
-                                    </span>
-                                  </td>
-                                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                                      Select
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditStockModal(p.id, v.id, v.sku, p.name, v.stock)}
+                                      className="h-[32px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer transition-colors"
+                                    >
+                                      Edit Qty
+                                    </button>
                                     <button
                                       type="button"
                                       onClick={() => handleRestockVariant(p.id, v.id, v.sku)}
-                                      className="px-3 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                      className="h-[32px] px-2.5 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer transition-colors"
                                     >
-                                      +10 Restock
+                                      +10
                                     </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Stock Movement Ledger (Phase 1 PDF Tab 5) */}
-                  <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-extrabold text-base text-[#123E46]">
-                        Stock Movement Ledger
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          exportCsv(
-                            "stock-movements.csv",
-                            ["Date", "SKU/Batch", "Type", "Qty", "By", "Note"],
-                            movements.map((m) => [m.date, m.sku, m.type, m.qty, m.by, m.note])
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-bold px-3.5 py-2 rounded-full cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" /> Export Movements CSV
-                      </button>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs sm:text-sm">
-                        <thead className="bg-[#F0F6F5] text-[#3F4947] uppercase text-[11px]">
-                          <tr>
-                            <th className="p-3">Time</th>
-                            <th className="p-3">SKU / Batch</th>
-                            <th className="p-3">Type</th>
-                            <th className="p-3">Change</th>
-                            <th className="p-3">Staff / System</th>
-                            <th className="p-3">Note</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E8F1EF]">
-                          {movements.map((m) => (
-                            <tr key={m.id}>
-                              <td className="p-3 text-xs text-slate-500">{m.date}</td>
-                              <td className="p-3 font-mono text-xs font-bold">{m.sku}</td>
-                              <td className="p-3 text-xs">{m.type}</td>
-                              <td className={`p-3 font-bold ${m.qty < 0 ? "text-rose-600" : "text-emerald-700"}`}>
-                                {m.qty > 0 ? `+${m.qty}` : m.qty}
-                              </td>
-                              <td className="p-3 text-xs">{m.by}</td>
-                              <td className="p-3 text-xs text-slate-600">{m.note}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* SUB-TAB 2: VERIFIED SUPPLIERS */}
-              {invTab === "suppliers" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-                  {SUPPLIERS_LIST.map((sup) => (
-                    <article
-                      key={sup.id}
-                      className="bg-white border border-[#BEC9C6] rounded-xl p-5 flex flex-col justify-between gap-4 h-full"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#17675F] uppercase">
-                            {sup.id}
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-[11px] font-semibold whitespace-nowrap">
-                            {sup.leadTime}
-                          </span>
-                        </div>
-                        <h3 className="font-headline font-bold text-base text-[#191C1C]">
-                          {sup.name}
-                        </h3>
-                        <p className="text-xs sm:text-sm text-[#3F4947]">{sup.specialty}</p>
-                      </div>
-
-                      <div className="space-y-3 pt-3 border-t border-[#E8F1EF]">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="text-[#3F4947]">{sup.terms}</span>
-                          <span className="font-mono text-[#191C1C] tabular-nums">{sup.contact}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCreatePo(sup.name)}
-                          className="w-full py-2 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Create Purchase Order
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-
-              {/* SUB-TAB 3: PURCHASE ORDERS */}
-              {invTab === "pos" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <div>
-                      <h2 className="font-headline font-bold text-base sm:text-lg text-[#191C1C]">
-                        Purchase Orders ({purchaseOrders.length})
-                      </h2>
-                      <p className="text-xs text-[#3F4947]">Supplier Intake &amp; GST Invoices</p>
-                    </div>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">PO Number</th>
-                          <th className="py-3 px-4">Supplier</th>
-                          <th className="py-3 px-4">Line Items</th>
-                          <th className="py-3 px-4">Order Total</th>
-                          <th className="py-3 px-4">ETA</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
-                        {purchaseOrders.map((po) => {
-                          const isReceived = po.status === "Received";
-                          return (
-                            <tr key={po.id} className="hover:bg-[#F7FBFA]">
-                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{po.id}</td>
-                              <td className="py-3 px-4 font-semibold text-[#191C1C]">{po.supplier}</td>
-                              <td className="py-3 px-4 text-xs text-[#3F4947]">{po.items}</td>
-                              <td className="py-3 px-4 font-mono font-bold text-[#123E46] tabular-nums">
-                                ₹{po.totalRupees.toLocaleString("en-IN")}
-                              </td>
-                              <td className="py-3 px-4 text-xs text-[#3F4947]">{po.eta}</td>
-                              <td className="py-3 px-4">
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
-                                    isReceived
-                                      ? "bg-[#C9E6E0] text-[#123E46]"
-                                      : "bg-[#FFDBCF] text-[#52220F]"
-                                  }`}
-                                >
-                                  {po.status}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-right whitespace-nowrap">
-                                {isReceived ? (
-                                  <span className="text-xs font-semibold text-[#17675F]">Logged</span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleMarkPoReceived(po.id)}
-                                    className="px-3 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
-                                  >
-                                    Mark Received
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
                       </tbody>
                     </table>
                   </div>
                 </div>
-              )}
-            </div>
-          )}
 
-          {/* VIEW 7: ORDERS & OXYGEN PACKING STATION (Stitch Table + Checklist) */}
-          {currentMenu === "orders" && (
-            <div className="space-y-6">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                  <div>
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                      Orders &amp; Oxygen Packing Queue
-                    </h2>
-                    <p className="text-xs text-[#3F4947]">
-                      Mark orders as Oxygen Packed before courier dispatch; actions sync directly with customer tracking.
-                    </p>
+                {/* Stock Movement Ledger */}
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                    <h3 className="text-[16px] font-semibold text-[#0F172A]">
+                      Stock Update Log ({movements.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportCsv(
+                          "stock-movements.csv",
+                          ["Date", "SKU", "Type", "Qty", "By", "Note"],
+                          movements.map((m) => [m.date, m.sku, m.type, m.qty, m.by, m.note])
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12.5px] font-semibold cursor-pointer transition-colors"
+                    >
+                      <Download className="w-4 h-4 text-[#2864F0]" /> Export Log CSV
+                    </button>
                   </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[46px] text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          <th className="px-5">Time</th>
+                          <th className="px-4">SKU</th>
+                          <th className="px-4">Type</th>
+                          <th className="px-4">Change</th>
+                          <th className="px-4">Updated By</th>
+                          <th className="px-4">Note</th>
+                          <th className="px-5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0]">
+                        {movements.map((m) => (
+                          <tr key={m.id} className="bg-white hover:bg-[#F8FAFD] transition-colors">
+                            <td className="px-5 py-3 text-[12px] text-[#64748B] whitespace-nowrap">{m.date}</td>
+                            <td className="px-4 py-3 font-mono text-[12.5px] font-semibold text-[#0F172A]">{m.sku}</td>
+                            <td className="px-4 py-3 text-[12.5px] font-medium text-[#0F172A]">{m.type}</td>
+                            <td className={`px-4 py-3 text-[13px] font-bold tabular-nums ${m.qty < 0 ? "text-[#E54848]" : "text-[#15966B]"}`}>
+                              {m.qty > 0 ? `+${m.qty}` : m.qty}
+                            </td>
+                            <td className="px-4 py-3 text-[12.5px] font-medium text-[#0F172A]">{m.by}</td>
+                            <td className="px-4 py-3 text-[12px] text-[#64748B]">{m.note}</td>
+                            <td className="px-5 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteMovement(m.id)}
+                                className="inline-flex items-center justify-center w-8 h-8 rounded-[8px] border border-[#E2E8F0] hover:bg-[#FEE2E2] text-[#E54848] cursor-pointer"
+                                title="Delete movement record"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* VIEW 7: ORDERS & OXYGEN PACKING STATION (FULL CRUD + A-TO-Z DETAILS) */}
+          {currentMenu === "orders" && (
+            <div className="space-y-[24px]">
+              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-[16px] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={orderSearch}
+                      onChange={(e) => setOrderSearch(e.target.value)}
+                      placeholder="Search order ID, customer, email, city..."
+                      className="w-full h-[38px] rounded-[20px] border border-[#CBD5E1] bg-white pl-10 pr-4 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                  </div>
+                  <select
+                    value={orderStatusFilter}
+                    onChange={(e) => setOrderStatusFilter(e.target.value as "all" | OrderStatus)}
+                    className="py-[8px] leading-[20px] rounded-[20px] border border-[#CBD5E1] bg-white px-4 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">All Statuses</option>
+                    {["Placed", "Confirmed", "In packing", "Packed", "Shipped", "Delivered", "Cancelled", "Returned"].map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        "orders-full-report.csv",
+                        ["Order ID", "Invoice", "Customer", "Email", "Phone", "Address", "City", "State", "PIN", "Payment", "Total (INR)", "Status"],
+                        orders.map((o) => [
+                          o.id,
+                          o.invoiceNumber,
+                          o.address.fullName,
+                          o.customerEmail ?? "customer@sealand.in",
+                          o.address.phone,
+                          o.address.line1,
+                          o.address.city,
+                          o.address.state,
+                          o.address.pincode,
+                          o.paymentMethod,
+                          o.totalPaise / 100,
+                          o.status,
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer transition-colors"
+                  >
+                    <Download className="w-4 h-4 text-[#2864F0]" /> Export CSV
+                  </button>
                   <button
                     type="button"
                     onClick={() => showToast("Printed: LIVE FISH, THIS SIDE UP + Packing Slip")}
-                    className="inline-flex items-center gap-1.5 bg-[#004E47] text-white text-xs font-semibold px-4 py-2 rounded-full cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer transition-colors"
                   >
-                    <Printer className="w-3.5 h-3.5" /> Print LIVE FISH Label
+                    <Printer className="w-4 h-4 text-[#2864F0]" /> Print Label
                   </button>
+                  <button
+                    type="button"
+                    onClick={openCreateOrderModal}
+                    className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer transition-colors"
+                  >
+                    <Plus className="w-4 h-4" /> Create Order
+                  </button>
+                </div>
+              </div>
+
+              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                      Orders &amp; Oxygen Packing Queue ({orders.length})
+                    </h2>
+                    <p className="text-[12px] text-[#64748B] mt-0.5">
+                      Click any order row to open complete A-to-Z customer, email, phone, address, payment, and item details.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-sm">
-                    <thead>
-                      <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                        <th className="py-3.5 px-4">Order ID</th>
-                        <th className="py-3.5 px-4">Customer &amp; City</th>
-                        <th className="py-3.5 px-4">Items</th>
-                        <th className="py-3.5 px-4">Total (₹)</th>
-                        <th className="py-3.5 px-4">Status</th>
-                        <th className="py-3.5 px-4 text-right">Action</th>
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                      <tr className="h-[48px] text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B] whitespace-nowrap">
+                        <th className="pl-4 pr-2.5">Order ID</th>
+                        <th className="px-2.5">Customer &amp; Contact</th>
+                        <th className="px-2.5">Items</th>
+                        <th className="px-2.5">Total (₹)</th>
+                        <th className="px-2.5">Status</th>
+                        <th className="pl-2.5 pr-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E8F1EF]">
-                      {orders.map((o) => {
-                        const isWaitingPack = o.status === "Confirmed" || o.status === "In packing";
-                        const isPackedOrDone = o.status === "Packed" || o.status === "Shipped" || o.status === "Delivered";
-                        const statusPill = isWaitingPack
-                          ? "bg-[#FFDBCF] text-[#52220F]"
-                          : isPackedOrDone
-                          ? "bg-[#C9E6E0] text-[#123E46]"
-                          : "bg-[#FFDAD6] text-[#93000A]";
-                        const statusLabel = o.status === "Packed" ? "Oxygen Packed" : o.status;
-                        return (
-                          <tr key={o.id} className="hover:bg-[#F7FBFA]">
-                            <td className="py-3.5 px-4 font-mono font-bold text-[#123E46]">
-                              #{o.id}
-                            </td>
-                            <td className="py-3.5 px-4 text-xs sm:text-sm text-[#191C1C]">
-                              {o.address.fullName} • {o.address.city}
-                            </td>
-                            <td className="py-3.5 px-4 text-xs text-[#3F4947]">
-                              {o.items.map((it) => `${it.quantity}× ${it.name.en}`).join(", ")}
-                            </td>
-                            <td className="py-3.5 px-4 font-mono font-bold text-[#123E46] tabular-nums">
-                              {formatPaise(o.totalPaise)}
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${statusPill}`}>
-                                {statusLabel}
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              {isWaitingPack ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    markOrderPacked(o.id);
-                                    addAudit(`Marked order #${o.id} as Oxygen Packed`);
-                                  }}
-                                  className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
-                                >
-                                  Mark Packed
-                                </button>
-                              ) : (
-                                <span className="text-xs font-semibold text-[#17675F]">
+                    <tbody className="divide-y divide-[#E2E8F0]">
+                      {orders
+                        .filter((o) => {
+                          if (orderStatusFilter !== "all" && o.status !== orderStatusFilter) return false;
+                          const q = orderSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            o.id.toLowerCase().includes(q) ||
+                            o.address.fullName.toLowerCase().includes(q) ||
+                            (o.customerEmail ?? "").toLowerCase().includes(q) ||
+                            o.address.phone.toLowerCase().includes(q) ||
+                            o.address.city.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((o) => {
+                          const isWaitingPack = o.status === "Confirmed" || o.status === "In packing";
+                          const isPackedOrDone = o.status === "Packed" || o.status === "Shipped" || o.status === "Delivered";
+                          const statusPill = isWaitingPack
+                            ? "bg-[#FEF3C7] text-[#B45309]"
+                            : isPackedOrDone
+                            ? "bg-[#EFF6FF] text-[#2864F0]"
+                            : "bg-[#FEE2E2] text-[#E54848]";
+                          const statusLabel = o.status === "Packed" ? "Oxygen Packed" : o.status;
+                          return (
+                            <tr
+                              key={o.id}
+                              onClick={() => setSelectedOrderId(o.id)}
+                              className="bg-white hover:bg-[#EFF6FF]/60 transition-colors cursor-pointer"
+                              title={`Click to view complete A-to-Z details for #${o.id}`}
+                            >
+                              <td className="pl-4 pr-2.5 py-3.5 font-mono text-[13px] font-bold text-[#2864F0] whitespace-nowrap">
+                                #{o.id}
+                              </td>
+                              <td className="px-2.5 py-3.5">
+                                <p className="text-[13px] font-semibold text-[#0F172A]">
+                                  {o.address.fullName} • {o.address.city}
+                                </p>
+                                <p className="text-[11.5px] text-[#64748B]">
+                                  {o.customerEmail ?? "customer@sealand.in"} • {o.address.phone}
+                                </p>
+                              </td>
+                              <td className="px-2.5 py-3.5 text-[12px] text-[#64748B] max-w-[230px] truncate">
+                                {o.items.map((it) => `${it.quantity}× ${it.name}`).join(", ")}
+                              </td>
+                              <td className="px-2.5 py-3.5 font-mono text-[13.5px] font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
+                                {formatPaise(o.totalPaise)}
+                              </td>
+                              <td className="px-2.5 py-3.5 whitespace-nowrap">
+                                <span className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold whitespace-nowrap ${statusPill}`}>
                                   {statusLabel}
                                 </span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                              </td>
+                              <td
+                                className="pl-2.5 pr-4 py-3.5 text-right whitespace-nowrap"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedOrderId(o.id)}
+                                    className="inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer"
+                                    title="View complete order details"
+                                  >
+                                    <Eye className="w-3.5 h-3.5 text-[#2864F0]" />
+                                    <span>Details</span>
+                                  </button>
+                                  {isWaitingPack && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        markOrderPacked(o.id);
+                                        addAudit(`Marked order #${o.id} as Oxygen Packed`);
+                                      }}
+                                      className="h-[30px] px-2.5 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                                    >
+                                      Pack
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditOrderModal(o)}
+                                    className="w-[30px] h-[30px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] flex items-center justify-center cursor-pointer"
+                                    title="Edit order"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteOrder(o.id)}
+                                    className="w-[30px] h-[30px] rounded-[8px] border border-[#E2E8F0] hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                                    title="Delete order"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
-                <h3 className="font-extrabold text-base text-[#123E46]">
-                  Packing Station Checklist (Mobile-Ready)
-                </h3>
+              <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-[16px] font-semibold text-[#0F172A]">
+                    Packing Station Checklist
+                  </h3>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const label = newChecklistItem.trim();
+                      if (!label) return;
+                      setPackingChecklist((prev) => ({ ...prev, [label]: false }));
+                      setNewChecklistItem("");
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={newChecklistItem}
+                      onChange={(e) => setNewChecklistItem(e.target.value)}
+                      placeholder="Add checklist step..."
+                      className="h-[34px] rounded-[8px] border border-[#CBD5E1] bg-white px-3 text-[12px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="h-[34px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </form>
+                </div>
 
-                <div className="grid sm:grid-cols-2 gap-2.5">
+                <div className="grid sm:grid-cols-2 gap-3">
                   {Object.entries(packingChecklist).map(([label, checked]) => (
-                    <label
+                    <div
                       key={label}
-                      className={`flex items-center gap-2.5 p-3 rounded-xl border text-sm font-semibold cursor-pointer ${
-                        checked ? "bg-emerald-50 border-emerald-200 text-emerald-950" : "bg-[#F7FBFA] border-[#BEC9C6]"
+                      className={`flex items-center justify-between gap-2 p-3.5 rounded-[9px] border text-[13px] font-semibold transition-colors ${
+                        checked
+                          ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1E40AF]"
+                          : "bg-[#F8FAFD] border-[#E2E8F0] text-[#0F172A]"
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setPackingChecklist((prev) => ({ ...prev, [label]: !prev[label] }))
+                      <label className="flex items-center gap-2.5 flex-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setPackingChecklist((prev) => ({ ...prev, [label]: !prev[label] }))
+                          }
+                          className="accent-[#2864F0]"
+                        />
+                        <span>{label}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPackingChecklist((prev) => {
+                            const copy = { ...prev };
+                            delete copy[label];
+                            return copy;
+                          })
                         }
-                        className="accent-emerald-700"
-                      />
-                      <span>{label}</span>
-                    </label>
+                        className="text-[#94A3B8] hover:text-[#E54848] cursor-pointer"
+                        title="Remove checklist step"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F7FBFA] border border-[#BEC9C6]">
-                  <div className="flex items-center gap-2 text-xs text-slate-600">
-                    <Camera className="w-4 h-4 text-[#004E47]" />
-                    <span>Packing Photo Evidence: <strong>{packingPhotoName}</strong></span>
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-[9px] bg-[#F3F5F9] border border-[#E2E8F0]">
+                  <div className="flex items-center gap-2 text-[12px] text-[#64748B]">
+                    <Camera className="w-4 h-4 text-[#2864F0]" />
+                    <span>Packing Photo Evidence: <strong className="text-[#0F172A]">{packingPhotoName}</strong></span>
                   </div>
                   <input
                     type="file"
@@ -2501,166 +2820,310 @@ export default function AdminDashboardPage() {
                         setPackingChecklist((prev) => ({ ...prev, "Packing photo saved": true }));
                       }
                     }}
-                    className="text-xs"
+                    className="text-[12px] text-[#64748B] file:mr-3 file:h-[34px] file:px-3.5 file:rounded-[9px] file:border file:border-[#CBD5E1] file:bg-white file:text-[12px] file:font-semibold file:text-[#0F172A] hover:file:bg-[#EFF6FF] file:cursor-pointer"
                   />
                 </div>
               </div>
             </div>
           )}
 
-          {/* VIEW 7B: DOA CLAIMS & REFUNDS (Stitch 2-Column Cards) */}
-          {currentMenu === "doa" && (
-            <div className="space-y-4">
-              <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                    Dead-on-Arrival (DOA) Claims &amp; Refunds ({doaOrders.length})
-                  </h2>
-                  <p className="text-xs text-[#3F4947]">
-                    Review 2-hour unboxing photo/video evidence and approve instant refunds or store credits.
-                  </p>
-                </div>
-              </div>
+          {/* VIEW 7B: CLAIMS & RETURNS — RETURN ORDER REQUESTS ONLY */}
+          {currentMenu === "doa" && (() => {
+            const qRet = returnSearch.trim().toLowerCase();
+            const filteredReturnOrders = returnOrders.filter((o) => {
+              const req = o.returnRequest!;
+              if (returnStatusFilter !== "all" && req.status !== returnStatusFilter) return false;
+              if (!qRet) return true;
+              return (
+                req.id.toLowerCase().includes(qRet) ||
+                o.id.toLowerCase().includes(qRet) ||
+                o.address.fullName.toLowerCase().includes(qRet) ||
+                (o.customerEmail ?? "").toLowerCase().includes(qRet) ||
+                req.reason.toLowerCase().includes(qRet) ||
+                o.items.some((it) => it.name.toLowerCase().includes(qRet))
+              );
+            });
 
-              {doaOrders.length === 0 ? (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-10 text-center text-sm text-[#3F4947]">
-                  No DOA claims currently queued.
+            return (
+              <div className="space-y-[24px]">
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                    <div className="relative flex-1 min-w-[200px] max-w-sm">
+                      <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={returnSearch}
+                        onChange={(e) => setReturnSearch(e.target.value)}
+                        placeholder="Search return ID, order ID, customer, item..."
+                        className="w-full h-[38px] rounded-[20px] border border-[#CBD5E1] bg-white pl-10 pr-4 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <select
+                      value={returnStatusFilter}
+                      onChange={(e) => setReturnStatusFilter(e.target.value as "all" | ReturnRequest["status"])}
+                      className="py-[8px] leading-[20px] rounded-[20px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                    >
+                      <option value="all">All Return Statuses ({returnOrders.length})</option>
+                      <option value="Requested">Requested</option>
+                      <option value="Approved">Approved</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Rejected">Rejected</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportCsv(
+                          "return-order-requests.csv",
+                          ["Return ID", "Order ID", "Customer", "Email", "Phone", "Reason", "Refund (INR)", "Status"],
+                          filteredReturnOrders.map((o) => [
+                            o.returnRequest?.id ?? "",
+                            o.id,
+                            o.address.fullName,
+                            o.customerEmail ?? "",
+                            o.address.phone,
+                            o.returnRequest?.reason ?? "",
+                            Math.round((o.returnRequest?.refundAmountPaise ?? o.totalPaise) / 100),
+                            o.returnRequest?.status ?? "",
+                          ])
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 text-[#2864F0]" /> Export CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openCreateReturnModal}
+                      className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" /> Log Return Request
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {doaOrders.map((o) => {
-                    const claim = o.doaClaim!;
-                    const firstItem = o.items[0];
-                    const amountPaise = claim.claimAmountPaise ?? o.totalPaise;
-                    const isApproved = claim.status === "Approved";
-                    return (
-                      <article
-                        key={o.id}
-                        className="bg-white rounded-xl border border-[#BEC9C6] p-5 flex flex-col gap-4 justify-between"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <img
-                              src={firstItem?.image ?? "/images/neon-tetra.svg"}
-                              alt={firstItem?.name.en ?? "DOA Item"}
-                              className="w-14 h-14 rounded-lg object-cover border border-[#BEC9C6] bg-[#F0F6F5] shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <h3 className="font-title font-bold text-sm sm:text-base text-[#191C1C] truncate">
-                                {claim.id} • #{o.id}
-                              </h3>
-                              <p className="text-xs text-[#3F4947]">
-                                {o.address.fullName} ({o.address.city})
-                              </p>
+
+                {filteredReturnOrders.length === 0 ? (
+                  <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-10 text-center text-[13px] text-[#64748B]">
+                    No return order requests match the selected filter. Click &quot;Log Return Request&quot; to record a new return order request.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredReturnOrders.map((o) => {
+                      const req = o.returnRequest!;
+                      const firstItem = o.items[0];
+                      const refundPaise = req.refundAmountPaise ?? o.totalPaise;
+                      const isApproved = req.status === "Approved";
+                      const isCompleted = req.status === "Completed";
+                      const isRejected = req.status === "Rejected";
+                      return (
+                        <article
+                          key={o.id}
+                          className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 flex flex-col gap-4 justify-between"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={firstItem?.image ?? "/images/cat-tanks.svg"}
+                                alt={firstItem?.name ?? "Return Item"}
+                                className="w-[54px] h-[54px] rounded-[10px] object-cover border border-[#E2E8F0] bg-[#F3F5F9] shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h3 className="text-[14px] font-semibold text-[#0F172A]">
+                                    {req.id}
+                                  </h3>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedOrderId(o.id)}
+                                    className="font-mono text-[12px] font-bold text-[#2864F0] hover:underline cursor-pointer"
+                                    title="View complete order details"
+                                  >
+                                    Order #{o.id}
+                                  </button>
+                                </div>
+                                <p className="text-[12px] text-[#0F172A] font-medium truncate">
+                                  {o.address.fullName} • {o.address.city}
+                                </p>
+                                <p className="text-[11.5px] text-[#64748B] truncate">
+                                  {o.customerEmail ?? "customer@sealand.in"} • {o.address.phone}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="font-mono font-bold text-[16px] text-[#0F172A] tabular-nums block">
+                                {formatPaise(refundPaise)}
+                              </span>
+                              <span className="text-[11px] text-[#64748B]">{req.submittedAt}</span>
                             </div>
                           </div>
-                          <span className="font-mono font-bold text-base sm:text-lg text-[#123E46] tabular-nums shrink-0">
-                            {formatPaise(amountPaise)}
-                          </span>
-                        </div>
 
-                        <div className="text-xs sm:text-sm text-[#3F4947] space-y-1.5">
-                          <p className="font-semibold text-[#191C1C]">
-                            {firstItem?.name.en} — <span className="font-normal text-[#3F4947]">{claim.notes}</span>
-                          </p>
-                          <p className="text-xs font-mono text-[#004E47]">
-                            Evidence: {claim.mediaName} • Requested: {claim.resolution}
-                          </p>
-                        </div>
+                          <div className="text-[13px] text-[#64748B] space-y-1.5">
+                            <p className="font-semibold text-[#0F172A]">
+                              {firstItem?.name}
+                              {o.items.length > 1 ? ` +${o.items.length - 1} more` : ""}
+                            </p>
+                            <p className="text-[12.5px] text-[#334155]">
+                              <span className="font-semibold">Return Reason:</span> {req.reason}
+                            </p>
+                            <p className="text-[12px] font-mono text-[#2864F0]">
+                              Photo: {req.photoName}
+                              {req.adminNotes ? ` • Note: ${req.adminNotes}` : ""}
+                            </p>
+                          </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E8F1EF]">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                              isApproved
-                                ? "bg-[#C9E6E0] text-[#004E47]"
-                                : "bg-[#FFDBCF] text-[#52220F]"
-                            }`}
-                          >
-                            {isApproved ? "Refund Approved" : "Pending Review"}
-                          </span>
-
-                          {!isApproved ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                approveDoaClaim(o.id);
-                                addAudit(`Approved DOA refund for ${claim.id} (Order #${o.id})`);
-                              }}
-                              className="px-4 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0]">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[12px] font-semibold ${
+                                isCompleted
+                                  ? "bg-[#D1FAE5] text-[#065F46]"
+                                  : isApproved
+                                  ? "bg-[#EFF6FF] text-[#2864F0]"
+                                  : isRejected
+                                  ? "bg-[#FEE2E2] text-[#E54848]"
+                                  : "bg-[#FEF3C7] text-[#B45309]"
+                              }`}
                             >
-                              Approve Refund
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#17675F]">
-                              <CheckCircle2 className="w-4 h-4" /> Settled
+                              {req.status}
                             </span>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
 
-          {/* VIEW 8: GST & FINANCIAL LEDGER (Stitch HSN Slabs, Payouts & DOA Refund Ledger) */}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {req.status === "Requested" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateReturnRequestStatus(o.id, "Approved");
+                                    addAudit(`Approved return request ${req.id} (Order #${o.id})`);
+                                    showToast(`Approved ${req.id}`);
+                                  }}
+                                  className="h-[32px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                                >
+                                  Approve Return
+                                </button>
+                              )}
+                              {req.status === "Approved" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateReturnRequestStatus(o.id, "Completed");
+                                    addAudit(`Completed return request ${req.id} (Order #${o.id})`);
+                                    showToast(`Marked ${req.id} completed`);
+                                  }}
+                                  className="h-[32px] px-3 rounded-[8px] bg-[#15966B] hover:bg-[#107855] text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                                >
+                                  Complete Return
+                                </button>
+                              )}
+                              {!isRejected && !isCompleted && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateReturnRequestStatus(o.id, "Rejected");
+                                    addAudit(`Rejected return request ${req.id}`);
+                                    showToast(`Rejected ${req.id}`);
+                                  }}
+                                  className="h-[32px] px-2.5 rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#64748B] text-[12px] font-semibold cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrderId(o.id)}
+                                className="w-[32px] h-[32px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] flex items-center justify-center cursor-pointer"
+                                title="View full order details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditReturnModal(o)}
+                                className="w-[32px] h-[32px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] flex items-center justify-center cursor-pointer"
+                                title="Edit return request"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteReturn(o.id, req.id)}
+                                className="w-[32px] h-[32px] rounded-[8px] border border-[#E2E8F0] hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                                title="Delete return request"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* VIEW 8: GST & FINANCIAL LEDGER (FULL CRUD) */}
           {currentMenu === "finance" && (
-            <div className="space-y-6">
+            <div className="space-y-[24px]">
               {/* Financial KPI Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Monthly Gross Revenue</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-[#64748B] truncate">Gross Revenue</p>
+                    <p className="text-[24px] xl:text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2 whitespace-nowrap">
                       ₹4,86,420
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#2864F0] flex items-center justify-center shrink-0">
                     <IndianRupee className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#2864F0]" />
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Net GST Payable</p>
-                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-[#64748B] truncate">Net GST Payable</p>
+                    <p className="text-[24px] xl:text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2 whitespace-nowrap">
                       ₹41,280
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#D1FAE5] text-[#15966B] flex items-center justify-center shrink-0">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#15966B]" />
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Razorpay Settled</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-[#64748B] truncate">Razorpay Settled</p>
+                    <p className="text-[24px] xl:text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2 whitespace-nowrap">
                       ₹4,32,190
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#DBEAFE] text-[#2864F0] flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#3B82F6]" />
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">DOA Credit Notes</p>
-                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] h-full flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-[#64748B] truncate">DOA Credit Notes</p>
+                    <p className="text-[24px] xl:text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2 whitespace-nowrap">
                       ₹3,450
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#FEF3C7] text-[#E99A27] flex items-center justify-center shrink-0">
                     <RotateCcw className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#E99A27]" />
                 </div>
               </div>
 
-              {/* Financial Sub-Navigation Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
-                <div className="flex flex-wrap gap-1.5">
+              {/* Financial Sub-Navigation */}
+              <div className="flex flex-wrap items-center justify-between gap-3 glossy-card rounded-[13px] border border-[#E2E8F0] p-[16px]">
+                <div className="flex flex-wrap gap-2">
                   {(
                     [
                       { id: "gst", label: `GST & Tax Ledger (${gstInvoices.length})` },
@@ -2672,10 +3135,10 @@ export default function AdminDashboardPage() {
                       key={t.id}
                       type="button"
                       onClick={() => setFinTab(t.id)}
-                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                      className={`h-[38px] px-4 rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
                         finTab === t.id
-                          ? "bg-[#123E46] text-white"
-                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                          ? "glossy-btn-primary text-white"
+                          : "glossy-btn-white border border-[#CBD5E1] text-[#0F172A]"
                       }`}
                     >
                       {t.label}
@@ -2683,48 +3146,75 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportCsv(
-                      "gst-summary.csv",
-                      ["HSN Code", "Category", "Tax Rate", "Taxable Value (INR)", "GST Collected (INR)"],
-                      [
-                        ["0301", "Live Fish & Plants", "0% Exempt", "192400", "0"],
-                        ["2309", "Fish Food & Care", "12% GST", "84500", "10140"],
-                        ["7013 / 8421", "Tanks & Filters", "18% GST", "173000", "31140"],
-                      ]
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export GST CSV
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {finTab === "gst" && (
+                    <button
+                      type="button"
+                      onClick={handleMarkGstrReady}
+                      className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] text-[13px] font-semibold cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" /> Verify All
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        "gst-summary.csv",
+                        ["HSN Code", "Category", "Tax Rate", "Taxable Value (INR)", "GST Collected (INR)"],
+                        [
+                          ["0301", "Live Fish & Plants", "0% Exempt", "192400", "0"],
+                          ["2309", "Fish Food & Care", "12% GST", "84500", "10140"],
+                          ["7013 / 8421", "Tanks & Filters", "18% GST", "173000", "31140"],
+                        ]
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer transition-colors"
+                  >
+                    <Download className="w-4 h-4 text-[#2864F0]" /> Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openFinModal(finTab === "gst" ? "invoice" : finTab === "payouts" ? "payout" : "credit")
+                    }
+                    className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>
+                      {finTab === "gst"
+                        ? "Add Invoice"
+                        : finTab === "payouts"
+                        ? "Add Payout"
+                        : "Add Credit Note"}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {/* SUB-TAB 1: GST & TAX LEDGER */}
               {finTab === "gst" && (
-                <div className="space-y-6">
+                <div className="space-y-[24px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
                       HSN Tax Slab Summary
                     </h2>
-                    <span className="text-xs font-mono text-[#3F4947]">
-                      December 2026 • GSTIN 32AABCS1429Q1Z4
+                    <span className="text-[12px] font-mono text-[#64748B]">
+                      December 2026 • GSTIN {storeConfig.gstin}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
                     {[
                       {
-                        hsn: "HSN 0301 • 0% Exempt",
+                        hsn: "HSN 0301 • 0%",
                         badge: "Live Fish & Plants",
                         taxable: "₹1,92,400",
                         taxLabel: "CGST + SGST",
                         taxVal: "₹0",
                       },
                       {
-                        hsn: "HSN 2309 • 12% GST",
+                        hsn: "HSN 2309 • 12%",
                         badge: "Fish Food & Care",
                         taxable: "₹84,500",
                         taxLabel: "CGST + SGST (6%+6%)",
@@ -2740,23 +3230,23 @@ export default function AdminDashboardPage() {
                     ].map((slab) => (
                       <article
                         key={slab.hsn}
-                        className="bg-white border border-[#BEC9C6] rounded-xl p-4 flex flex-col justify-between gap-3"
+                        className="glossy-card border border-[#E2E8F0] rounded-[13px] p-5 flex flex-col justify-between gap-3 h-full"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#17675F]">{slab.hsn}</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-[11px] font-semibold whitespace-nowrap">
+                          <span className="font-mono text-[12px] font-bold text-[#2864F0] whitespace-nowrap">{slab.hsn}</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#2864F0] text-[12px] font-medium whitespace-nowrap shrink-0">
                             {slab.badge}
                           </span>
                         </div>
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-xs text-[#3F4947]">Taxable Sales</span>
-                          <span className="font-mono font-bold text-lg text-[#123E46] tabular-nums">
+                          <span className="text-[12px] text-[#64748B]">Taxable Sales</span>
+                          <span className="font-mono font-bold text-[18px] text-[#0F172A] tabular-nums">
                             {slab.taxable}
                           </span>
                         </div>
-                        <div className="flex items-baseline justify-between gap-2 pt-2 border-t border-[#E8F1EF] text-xs">
-                          <span className="text-[#3F4947]">{slab.taxLabel}</span>
-                          <span className="font-mono font-semibold text-[#191C1C] tabular-nums">
+                        <div className="flex items-baseline justify-between gap-2 pt-2.5 border-t border-[#E2E8F0] text-[12px]">
+                          <span className="text-[#64748B]">{slab.taxLabel}</span>
+                          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
                             {slab.taxVal}
                           </span>
                         </div>
@@ -2764,58 +3254,74 @@ export default function AdminDashboardPage() {
                     ))}
                   </div>
 
-                  <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Invoice ID</th>
-                          <th className="py-3 px-4">Customer / State</th>
-                          <th className="py-3 px-4">Taxable Value</th>
-                          <th className="py-3 px-4">GST Amount</th>
-                          <th className="py-3 px-4">Total</th>
-                          <th className="py-3 px-4">Filing Status</th>
-                          <th className="py-3 px-4 text-right">Action</th>
+                  <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[54px] text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          <th className="px-5">Invoice ID</th>
+                          <th className="px-4">Customer / State</th>
+                          <th className="px-4">Taxable Value</th>
+                          <th className="px-4">GST Amount</th>
+                          <th className="px-4">Total</th>
+                          <th className="px-4">Filing Status</th>
+                          <th className="px-5 text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                         {gstInvoices.map((inv) => {
                           const isVerified = inv.status === "Verified";
                           return (
-                            <tr key={inv.id} className="hover:bg-[#F7FBFA]">
-                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{inv.id}</td>
-                              <td className="py-3 px-4 text-xs sm:text-sm text-[#191C1C]">{inv.customer}</td>
-                              <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">
+                            <tr key={inv.id} className="bg-white hover:bg-[#F8FAFD] transition-colors">
+                              <td className="px-5 py-4 font-mono text-[13px] font-bold text-[#0F172A]">{inv.id}</td>
+                              <td className="px-4 py-4 text-[13px] font-medium text-[#0F172A]">{inv.customer}</td>
+                              <td className="px-4 py-4 font-mono text-[13px] tabular-nums text-[#0F172A]">
                                 ₹{inv.taxable.toLocaleString("en-IN")}
                               </td>
-                              <td className="py-3 px-4 font-mono tabular-nums text-[#3F4947]">
+                              <td className="px-4 py-4 font-mono text-[13px] tabular-nums text-[#64748B]">
                                 ₹{inv.gst.toLocaleString("en-IN")}
                               </td>
-                              <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#123E46]">
+                              <td className="px-4 py-4 font-mono text-[14px] font-bold tabular-nums text-[#0F172A]">
                                 ₹{inv.total.toLocaleString("en-IN")}
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="px-4 py-4">
                                 <span
-                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                  className={`px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap ${
                                     isVerified
-                                      ? "bg-[#C9E6E0] text-[#123E46]"
-                                      : "bg-[#FFDBCF] text-[#52220F]"
+                                      ? "bg-[#EFF6FF] text-[#2864F0]"
+                                      : "bg-[#FEF3C7] text-[#B45309]"
                                   }`}
                                 >
                                   {inv.status}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right whitespace-nowrap">
-                                {isVerified ? (
-                                  <span className="text-xs font-semibold text-[#17675F]">Ready</span>
-                                ) : (
+                              <td className="px-5 py-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {!isVerified && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleVerifyInvoice(inv.id)}
+                                      className="h-[32px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                                    >
+                                      Verify
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => handleVerifyInvoice(inv.id)}
-                                    className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                    onClick={() => openFinModal("invoice", inv.id)}
+                                    className="w-[32px] h-[32px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] flex items-center justify-center cursor-pointer"
+                                    title="Edit invoice"
                                   >
-                                    Verify
+                                    <Pencil className="w-3.5 h-3.5" />
                                   </button>
-                                )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteFinRow("invoice", inv.id)}
+                                    className="w-[32px] h-[32px] rounded-[8px] border border-[#E2E8F0] hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                                    title="Delete invoice"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -2828,65 +3334,81 @@ export default function AdminDashboardPage() {
 
               {/* SUB-TAB 2: PAYOUTS & SETTLEMENTS */}
               {finTab === "payouts" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
                       Gateway Payouts &amp; Settlements
                     </h2>
-                    <span className="text-xs text-[#3F4947]">Razorpay • T+2 Settlement Cycle</span>
+                    <span className="text-[12px] text-[#64748B]">Razorpay • T+2 Settlement Cycle</span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Batch ID</th>
-                          <th className="py-3 px-4">Date</th>
-                          <th className="py-3 px-4">Gross Capture</th>
-                          <th className="py-3 px-4">Gateway Fee</th>
-                          <th className="py-3 px-4">Net Settled</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4 text-right">Action</th>
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[54px] text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          <th className="px-5">Batch ID</th>
+                          <th className="px-4">Date</th>
+                          <th className="px-4">Gross Capture</th>
+                          <th className="px-4">Gateway Fee</th>
+                          <th className="px-4">Net Settled</th>
+                          <th className="px-4">Status</th>
+                          <th className="px-5 text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                         {payouts.map((p) => {
                           const isRecon = p.status === "Reconciled";
                           return (
-                            <tr key={p.id} className="hover:bg-[#F7FBFA]">
-                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{p.id}</td>
-                              <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{p.date}</td>
-                              <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">
+                            <tr key={p.id} className="bg-white hover:bg-[#F8FAFD] transition-colors">
+                              <td className="px-5 py-4 font-mono text-[13px] font-bold text-[#0F172A]">{p.id}</td>
+                              <td className="px-4 py-4 text-[13px] text-[#64748B]">{p.date}</td>
+                              <td className="px-4 py-4 font-mono text-[13px] tabular-nums text-[#0F172A]">
                                 ₹{p.gross.toLocaleString("en-IN")}
                               </td>
-                              <td className="py-3 px-4 font-mono tabular-nums text-[#3F4947]">
+                              <td className="px-4 py-4 font-mono text-[13px] tabular-nums text-[#64748B]">
                                 ₹{p.fee.toLocaleString("en-IN")}
                               </td>
-                              <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#17675F]">
+                              <td className="px-4 py-4 font-mono text-[14px] font-bold tabular-nums text-[#15966B]">
                                 ₹{p.net.toLocaleString("en-IN")}
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="px-4 py-4">
                                 <span
-                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                  className={`px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap ${
                                     isRecon
-                                      ? "bg-[#C9E6E0] text-[#123E46]"
-                                      : "bg-[#FFDBCF] text-[#52220F]"
+                                      ? "bg-[#EFF6FF] text-[#2864F0]"
+                                      : "bg-[#FEF3C7] text-[#B45309]"
                                   }`}
                                 >
                                   {p.status}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right whitespace-nowrap">
-                                {isRecon ? (
-                                  <span className="text-xs font-semibold text-[#17675F]">Matched</span>
-                                ) : (
+                              <td className="px-5 py-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {!isRecon && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleReconcilePayout(p.id)}
+                                      className="h-[32px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                                    >
+                                      Reconcile
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => handleReconcilePayout(p.id)}
-                                    className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                    onClick={() => openFinModal("payout", p.id)}
+                                    className="w-[32px] h-[32px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] flex items-center justify-center cursor-pointer"
+                                    title="Edit payout"
                                   >
-                                    Reconcile
+                                    <Pencil className="w-3.5 h-3.5" />
                                   </button>
-                                )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteFinRow("payout", p.id)}
+                                    className="w-[32px] h-[32px] rounded-[8px] border border-[#E2E8F0] hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                                    title="Delete payout"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -2899,61 +3421,77 @@ export default function AdminDashboardPage() {
 
               {/* SUB-TAB 3: DOA REFUND LEDGER */}
               {finTab === "refunds" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
                       DOA Credit Notes &amp; Refunds
                     </h2>
-                    <span className="text-xs text-[#3F4947]">Livestock Guarantee Adjustments</span>
+                    <span className="text-[12px] text-[#64748B]">Livestock Guarantee Adjustments</span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Credit Note</th>
-                          <th className="py-3 px-4">Order &amp; Claim</th>
-                          <th className="py-3 px-4">Reason</th>
-                          <th className="py-3 px-4">Refund Amount</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4 text-right">Action</th>
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[54px] text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          <th className="px-5">Credit Note</th>
+                          <th className="px-4">Order &amp; Claim</th>
+                          <th className="px-4">Reason</th>
+                          <th className="px-4">Refund Amount</th>
+                          <th className="px-4">Status</th>
+                          <th className="px-5 text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                         {doaCreditNotes.map((r) => {
                           const isSettled = r.status === "Settled";
                           return (
-                            <tr key={r.id} className="hover:bg-[#F7FBFA]">
-                              <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{r.id}</td>
-                              <td className="py-3 px-4 font-mono text-xs sm:text-sm text-[#191C1C]">
+                            <tr key={r.id} className="bg-white hover:bg-[#F8FAFD] transition-colors">
+                              <td className="px-5 py-4 font-mono text-[13px] font-bold text-[#0F172A]">{r.id}</td>
+                              <td className="px-4 py-4 font-mono text-[13px] text-[#0F172A]">
                                 {r.order}
                               </td>
-                              <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{r.reason}</td>
-                              <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#6C3521]">
+                              <td className="px-4 py-4 text-[13px] text-[#64748B]">{r.reason}</td>
+                              <td className="px-4 py-4 font-mono text-[14px] font-bold tabular-nums text-[#E54848]">
                                 ₹{r.amount.toLocaleString("en-IN")}
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="px-4 py-4">
                                 <span
-                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                  className={`px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap ${
                                     isSettled
-                                      ? "bg-[#C9E6E0] text-[#123E46]"
-                                      : "bg-[#FFDBCF] text-[#52220F]"
+                                      ? "bg-[#EFF6FF] text-[#2864F0]"
+                                      : "bg-[#FEF3C7] text-[#B45309]"
                                   }`}
                                 >
                                   {r.status}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right whitespace-nowrap">
-                                {isSettled ? (
-                                  <span className="text-xs font-semibold text-[#17675F]">Completed</span>
-                                ) : (
+                              <td className="px-5 py-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {!isSettled && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSettleCreditNote(r.id)}
+                                      className="h-[32px] px-3 rounded-[8px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                                    >
+                                      Mark Settled
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => handleSettleCreditNote(r.id)}
-                                    className="px-3.5 py-1.5 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
+                                    onClick={() => openFinModal("credit", r.id)}
+                                    className="w-[32px] h-[32px] rounded-[8px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] flex items-center justify-center cursor-pointer"
+                                    title="Edit credit note"
                                   >
-                                    Mark Settled
+                                    <Pencil className="w-3.5 h-3.5" />
                                   </button>
-                                )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteFinRow("credit", r.id)}
+                                    className="w-[32px] h-[32px] rounded-[8px] border border-[#E2E8F0] hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                                    title="Delete credit note"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -2966,283 +3504,74 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 9: MARKETING & CRM (Stitch Promo Codes, Customer Segments & Stock/Care Alerts) */}
-          {currentMenu === "marketing" && (
-            <div className="space-y-6">
-              {/* Marketing KPI Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Active Promo Codes</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                      {promoCodes.filter((p) => p.active).length}
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
-                    <Tag className="w-5 h-5" />
-                  </div>
-                </div>
+          {/* VIEW 9: COUPON MANAGEMENT */}
+          {currentMenu === "coupons" && <CouponManager onAudit={addAudit} />}
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Coupon Revenue (30d)</p>
-                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
-                      ₹1,24,800
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
-                    <IndianRupee className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">CRM Subscribers</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                      1,840
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
-                    <Users className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Repeat Buyer Rate</p>
-                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
-                      38.4%
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
-                    <RotateCcw className="w-5 h-5" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Sub-Navigation Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      { id: "promos", label: `Promo Codes & Offers (${promoCodes.length})` },
-                      { id: "segments", label: `Customer Segments (${crmSegments.length})` },
-                      { id: "alerts", label: `Stock & Care Alerts (${careAlerts.length})` },
-                    ] as const
-                  ).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setMktTab(t.id)}
-                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                        mktTab === t.id
-                          ? "bg-[#123E46] text-white"
-                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* SUB-TAB 1: PROMO CODES & OFFERS */}
-              {mktTab === "promos" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                      Storefront Promo Codes
-                    </h2>
-                    <span className="text-xs text-[#3F4947]">Applied at Checkout</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Code</th>
-                          <th className="py-3 px-4">Offer</th>
-                          <th className="py-3 px-4">Min Order</th>
-                          <th className="py-3 px-4">Redemptions</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
-                        {promoCodes.map((p) => (
-                          <tr key={p.code} className="hover:bg-[#F7FBFA]">
-                            <td className="py-3 px-4 font-mono font-bold text-[#123E46]">{p.code}</td>
-                            <td className="py-3 px-4 text-xs sm:text-sm text-[#191C1C]">{p.offer}</td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">
-                              ₹{p.minOrder.toLocaleString("en-IN")}
-                            </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-[#3F4947]">{p.used}</td>
-                            <td className="py-3 px-4">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
-                                  p.active
-                                    ? "bg-[#C9E6E0] text-[#123E46]"
-                                    : "bg-[#F0F6F5] text-[#3F4947]"
-                                }`}
-                              >
-                                {p.active ? "Active" : "Paused"}
-                              </span>
-                            </td>
-                            <td className="py-3 px-4 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => handleTogglePromo(p.code)}
-                                className="px-3.5 py-1.5 rounded-full bg-[#F0F6F5] hover:bg-[#B5DED7] text-[#191C1C] text-xs font-semibold cursor-pointer"
-                              >
-                                {p.active ? "Pause" : "Activate"}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* SUB-TAB 2: CUSTOMER SEGMENTS */}
-              {mktTab === "segments" && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-                  {crmSegments.map((seg) => (
-                    <article
-                      key={seg.id}
-                      className="bg-white border border-[#BEC9C6] rounded-xl p-5 flex flex-col justify-between gap-4 h-full"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#17675F]">{seg.id}</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
-                            {seg.members} buyers
-                          </span>
-                        </div>
-                        <h3 className="font-headline font-bold text-base text-[#191C1C]">{seg.name}</h3>
-                        <p className="text-xs sm:text-sm text-[#3F4947]">{seg.desc}</p>
-                      </div>
-
-                      <div className="space-y-3 pt-3 border-t border-[#E8F1EF]">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-[#3F4947] font-semibold">Avg Order Value</span>
-                          <span className="font-mono font-bold text-base text-[#123E46] tabular-nums">
-                            ₹{seg.aov.toLocaleString("en-IN")}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleSendBroadcast(seg.name)}
-                          className="w-full py-2 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Send Broadcast
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-
-              {/* SUB-TAB 3: STOCK & CARE ALERTS */}
-              {mktTab === "alerts" && (
-                <div className="space-y-3">
-                  {careAlerts.map((a) => (
-                    <article
-                      key={a.id}
-                      className="bg-white border border-[#BEC9C6] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <h3 className="font-headline font-bold text-base text-[#191C1C]">{a.title}</h3>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-[11px] font-semibold whitespace-nowrap">
-                            {a.channel}
-                          </span>
-                          <span className="font-mono text-xs font-semibold text-[#17675F] tabular-nums">
-                            {a.sent}
-                          </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-[#3F4947]">{a.desc}</p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleToggleCareAlert(a.id)}
-                        className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                          a.active
-                            ? "bg-[#004E47] hover:bg-[#17675F] text-white"
-                            : "bg-[#F0F6F5] hover:bg-[#B5DED7] text-[#191C1C]"
-                        }`}
-                      >
-                        {a.active ? "Enabled" : "Disabled"}
-                      </button>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* VIEW 9C: ANALYTICS & REPORTS (Stitch Sales, Livestock Health & Funnel) */}
+          {/* VIEW 9C: ANALYTICS & REPORTS */}
           {currentMenu === "analytics" && (
-            <div className="space-y-6">
+            <div className="space-y-[24px]">
               {/* Analytics KPI Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Period Revenue</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
+                    <p className="text-[13px] font-medium text-[#64748B]">Period Revenue</p>
+                    <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                       {activePeriodStats.rev}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#2864F0] flex items-center justify-center shrink-0">
                     <BarChart3 className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#2864F0]" />
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Store Conversion</p>
-                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
+                    <p className="text-[13px] font-medium text-[#64748B]">Store Conversion</p>
+                    <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                       {activePeriodStats.conv}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#D1FAE5] text-[#15966B] flex items-center justify-center shrink-0">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#15966B]" />
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Quarantine Survival</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                      97.8%
+                    <p className="text-[13px] font-medium text-[#64748B]">Live Arrival Rate</p>
+                    <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                      99.2%
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#DBEAFE] text-[#2864F0] flex items-center justify-center shrink-0">
                     <Fish className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#3B82F6]" />
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Avg Order Value</p>
-                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
+                    <p className="text-[13px] font-medium text-[#64748B]">Avg Order Value</p>
+                    <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                       {activePeriodStats.aov}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-[#FEF3C7] text-[#E99A27] flex items-center justify-center shrink-0">
                     <IndianRupee className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#E99A27]" />
                 </div>
               </div>
 
-              {/* Analytics Sub-Navigation Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
-                <div className="flex flex-wrap gap-1.5">
+              {/* Analytics Sub-Navigation */}
+              <div className="flex flex-wrap items-center justify-between gap-3 glossy-card rounded-[13px] border border-[#E2E8F0] p-[16px]">
+                <div className="flex flex-wrap gap-2">
                   {(
                     [
                       { id: "sales", label: "Sales & Revenue" },
-                      { id: "livestock", label: "Livestock & DOA Health" },
+                      { id: "livestock", label: "Fulfillment & DOA Health" },
                       { id: "funnel", label: "Customer Funnel" },
                     ] as const
                   ).map((t) => (
@@ -3250,10 +3579,10 @@ export default function AdminDashboardPage() {
                       key={t.id}
                       type="button"
                       onClick={() => setAnaTab(t.id)}
-                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                      className={`h-[38px] px-4 rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
                         anaTab === t.id
-                          ? "bg-[#123E46] text-white"
-                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                          ? "glossy-btn-primary text-white"
+                          : "glossy-btn-white border border-[#CBD5E1] text-[#0F172A]"
                       }`}
                     >
                       {t.label}
@@ -3261,27 +3590,36 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportCsv(
-                      `analytics-${anaPeriod}.csv`,
-                      ["Category", "Revenue (INR)", "Share (%)"],
-                      activePeriodStats.cats.map((c) => [c.name, c.amount, c.pct])
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export Report CSV
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleScheduleDigest}
+                    className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] text-[13px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Schedule Digest
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsv(
+                        `analytics-${anaPeriod}.csv`,
+                        ["Category", "Revenue (INR)", "Share (%)"],
+                        activePeriodStats.cats.map((c) => [c.name, c.amount, c.pct])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer transition-colors"
+                  >
+                    <Download className="w-4 h-4 text-[#2864F0]" /> Export Report CSV
+                  </button>
+                </div>
               </div>
 
               {/* SUB-TAB 1: SALES & REVENUE */}
               {anaTab === "sales" && (
-                <div className="space-y-6">
+                <div className="space-y-[24px]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">Revenue by Category</h2>
-                    <div className="flex items-center gap-1.5">
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">Revenue by Category</h2>
+                    <div className="flex items-center gap-2">
                       {(
                         [
                           { id: "7d", label: "7 Days" },
@@ -3293,10 +3631,10 @@ export default function AdminDashboardPage() {
                           key={p.id}
                           type="button"
                           onClick={() => setAnaPeriod(p.id)}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${
+                          className={`h-[36px] px-3.5 rounded-[20px] text-[12px] font-semibold cursor-pointer transition-colors ${
                             anaPeriod === p.id
-                              ? "bg-[#004E47] text-white"
-                              : "bg-white border border-[#BEC9C6] text-[#191C1C] hover:bg-[#F0F6F5]"
+                              ? "bg-[#2864F0] text-white"
+                              : "bg-white border border-[#CBD5E1] text-[#0F172A] hover:bg-[#EFF6FF]"
                           }`}
                         >
                           {p.label}
@@ -3305,18 +3643,18 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-xl border border-[#BEC9C6] p-5 space-y-4">
+                  <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-5 space-y-4">
                     {activePeriodStats.cats.map((c) => (
                       <div key={c.name} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
-                          <span className="text-[#191C1C]">{c.name}</span>
-                          <span className="font-mono font-bold text-[#123E46] tabular-nums">
+                        <div className="flex items-center justify-between text-[13px] font-semibold">
+                          <span className="text-[#0F172A]">{c.name}</span>
+                          <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                             ₹{c.amount.toLocaleString("en-IN")}
                           </span>
                         </div>
-                        <div className="w-full h-3 rounded-full bg-[#F0F6F5] overflow-hidden">
+                        <div className="w-full h-2.5 rounded-full bg-[#EEF2FF] overflow-hidden">
                           <div
-                            className="h-full bg-[#17675F] rounded-full transition-all duration-300"
+                            className="h-full bg-[#2864F0] rounded-full"
                             style={{ width: `${c.pct}%` }}
                           />
                         </div>
@@ -3324,27 +3662,27 @@ export default function AdminDashboardPage() {
                     ))}
                   </div>
 
-                  <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Top Performing SKU</th>
-                          <th className="py-3 px-4">Category</th>
-                          <th className="py-3 px-4">Units Sold</th>
-                          <th className="py-3 px-4">Gross Revenue</th>
-                          <th className="py-3 px-4">Margin</th>
+                  <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[54px] text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          <th className="px-5">Top Performing SKU</th>
+                          <th className="px-4">Category</th>
+                          <th className="px-4">Units Sold</th>
+                          <th className="px-4">Gross Revenue</th>
+                          <th className="px-5">Margin</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                         {ANALYTICS_TOP_SKUS.map((sku) => (
-                          <tr key={sku.name} className="hover:bg-[#F7FBFA]">
-                            <td className="py-3 px-4 font-semibold text-[#191C1C]">{sku.name}</td>
-                            <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{sku.cat}</td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">{sku.units}</td>
-                            <td className="py-3 px-4 font-mono font-bold tabular-nums text-[#123E46]">
+                          <tr key={sku.name} className="bg-white hover:bg-[#F8FAFD] transition-colors">
+                            <td className="px-5 py-4 text-[13px] font-semibold text-[#0F172A]">{sku.name}</td>
+                            <td className="px-4 py-4 text-[13px] text-[#64748B]">{sku.cat}</td>
+                            <td className="px-4 py-4 font-mono text-[13px] tabular-nums text-[#0F172A]">{sku.units}</td>
+                            <td className="px-4 py-4 font-mono text-[14px] font-bold tabular-nums text-[#0F172A]">
                               ₹{sku.rev.toLocaleString("en-IN")}
                             </td>
-                            <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#17675F]">
+                            <td className="px-5 py-4 font-mono text-[13px] font-semibold tabular-nums text-[#15966B]">
                               {sku.margin}
                             </td>
                           </tr>
@@ -3355,41 +3693,41 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* SUB-TAB 2: LIVESTOCK & DOA HEALTH */}
+              {/* SUB-TAB 2: FULFILLMENT & DOA HEALTH */}
               {anaTab === "livestock" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                      Livestock Survival &amp; DOA Rate
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                      Transit Live-Arrival &amp; DOA Telemetry
                     </h2>
-                    <span className="text-xs text-[#3F4947]">14-Day Quarantine &amp; Transit Telemetry</span>
+                    <span className="text-[12px] text-[#64748B]">Courier &amp; Oxygen Box Reliability</span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Quarantine Zone</th>
-                          <th className="py-3 px-4">Batches Cleared</th>
-                          <th className="py-3 px-4">14-Day Survival</th>
-                          <th className="py-3 px-4">Transit DOA Rate</th>
-                          <th className="py-3 px-4">Health Grade</th>
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[54px] text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          <th className="px-5">Shipment Tier</th>
+                          <th className="px-4">Orders Dispatched</th>
+                          <th className="px-4">Live Arrival Rate</th>
+                          <th className="px-4">Transit DOA Rate</th>
+                          <th className="px-5">Health Grade</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                         {[
-                          { zone: "Freshwater Community (FW-Bay 01–04)", cleared: 18, survival: "98.4%", doa: "0.6%", grade: "Optimal" },
-                          { zone: "Marine Reef & Clowns (SW-Bay 01–02)", cleared: 9, survival: "96.2%", doa: "1.1%", grade: "Healthy" },
-                          { zone: "Dwarf Shrimp & Snails (INV-Bay 01–02)", cleared: 14, survival: "98.9%", doa: "0.4%", grade: "Optimal" },
+                          { zone: "Freshwater Community Express", cleared: 184, survival: "99.4%", doa: "0.6%", grade: "Optimal" },
+                          { zone: "Marine Reef Insulated Air", cleared: 92, survival: "98.9%", doa: "1.1%", grade: "Healthy" },
+                          { zone: "Dwarf Shrimp & Snails Priority", cleared: 145, survival: "99.6%", doa: "0.4%", grade: "Optimal" },
                         ].map((row) => (
-                          <tr key={row.zone} className="hover:bg-[#F7FBFA]">
-                            <td className="py-3 px-4 font-semibold text-[#191C1C]">{row.zone}</td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">{row.cleared}</td>
-                            <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#17675F]">
+                          <tr key={row.zone} className="bg-white hover:bg-[#F8FAFD] transition-colors">
+                            <td className="px-5 py-4 text-[13px] font-semibold text-[#0F172A]">{row.zone}</td>
+                            <td className="px-4 py-4 font-mono text-[13px] tabular-nums text-[#0F172A]">{row.cleared}</td>
+                            <td className="px-4 py-4 font-mono text-[13px] font-semibold tabular-nums text-[#15966B]">
                               {row.survival}
                             </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-[#191C1C]">{row.doa}</td>
-                            <td className="py-3 px-4">
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#C9E6E0] text-[#123E46] text-xs font-semibold whitespace-nowrap">
+                            <td className="px-4 py-4 font-mono text-[13px] tabular-nums text-[#0F172A]">{row.doa}</td>
+                            <td className="px-5 py-4">
+                              <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#2864F0] text-[12px] font-semibold whitespace-nowrap">
                                 {row.grade}
                               </span>
                             </td>
@@ -3403,29 +3741,29 @@ export default function AdminDashboardPage() {
 
               {/* SUB-TAB 3: CUSTOMER CONVERSION FUNNEL */}
               {anaTab === "funnel" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-5">
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
                       Storefront Conversion Funnel
                     </h2>
-                    <span className="text-xs text-[#3F4947]">Last 30 Days • Desktop &amp; Mobile</span>
+                    <span className="text-[12px] text-[#64748B]">Last 30 Days • Desktop &amp; Mobile</span>
                   </div>
 
                   <div className="space-y-4">
                     {[
-                      { label: "Storefront Sessions", val: "14,280 (100%)", pct: 100, color: "bg-[#123E46]" },
-                      { label: "Product Detail Views", val: "6,426 (45.0%)", pct: 45, color: "bg-[#17675F]" },
-                      { label: "Added to Cart", val: "1,490 (10.4%)", pct: 18, color: "bg-[#004E47]" },
-                      { label: "Completed Orders", val: "488 (3.42%)", pct: 9, color: "bg-[#17675F]" },
+                      { label: "Storefront Sessions", val: "14,280 (100%)", pct: 100, color: "bg-[#0F172A]" },
+                      { label: "Product Detail Views", val: "6,426 (45.0%)", pct: 45, color: "bg-[#2864F0]" },
+                      { label: "Added to Cart", val: "1,490 (10.4%)", pct: 18, color: "bg-[#3B82F6]" },
+                      { label: "Completed Orders", val: "488 (3.42%)", pct: 9, color: "bg-[#15966B]" },
                     ].map((step) => (
                       <div key={step.label} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
-                          <span className="text-[#191C1C]">{step.label}</span>
-                          <span className="font-mono font-bold text-[#123E46] tabular-nums">
+                        <div className="flex items-center justify-between text-[13px] font-semibold">
+                          <span className="text-[#0F172A]">{step.label}</span>
+                          <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                             {step.val}
                           </span>
                         </div>
-                        <div className="w-full h-3 rounded-full bg-[#F0F6F5] overflow-hidden">
+                        <div className="w-full h-2.5 rounded-full bg-[#EEF2FF] overflow-hidden">
                           <div className={`h-full rounded-full ${step.color}`} style={{ width: `${step.pct}%` }} />
                         </div>
                       </div>
@@ -3436,118 +3774,56 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* VIEW 9B: CONTENT EN / TE */}
-          {currentMenu === "content" && (
-            <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-4">
-              <h2 className="font-extrabold text-lg text-[#123E46]">
-                Bilingual Content Editor (English &amp; Telugu Side-by-Side)
-              </h2>
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Hero Headline (English)</label>
-                  <input
-                    type="text"
-                    value={bannerEn}
-                    onChange={(e) => setBannerEn(e.target.value)}
-                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Hero Headline (తెలుగు)</label>
-                  <input
-                    type="text"
-                    value={bannerTe}
-                    onChange={(e) => setBannerTe(e.target.value)}
-                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  addAudit("Updated bilingual Hero Headline copy (EN/TE)");
-                  showToast("Bilingual content saved to staging");
-                }}
-                className="bg-[#004E47] text-white text-xs font-bold px-5 py-2.5 rounded-xl cursor-pointer"
-              >
-                Save Translation
-              </button>
-            </div>
-          )}
-
-          {/* VIEW 10: STAFF & PERMISSIONS (Stitch Directory, Matrix, Security Audit Log + Feature Switches) */}
+          {/* VIEW 10: STORE SETTINGS & AUDIT (FULL CRUD) */}
           {currentMenu === "settings" && (
-            <div className="space-y-6">
-              {/* Staff & Security KPI Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+            <div className="space-y-[24px]">
+              {/* Settings KPI Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Active Staff</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                      {staffMembers.filter((s) => s.active).length}
+                    <p className="text-[13px] font-medium text-[#64748B]">Active Feature Switches</p>
+                    <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
+                      {Object.values(featureSwitches).filter(Boolean).length} / {customSwitchMeta.length}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center">
-                    <Users className="w-5 h-5" />
+                  <div className="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#2864F0] flex items-center justify-center shrink-0">
+                    <Settings className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#2864F0]" />
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
+                <div className="relative overflow-hidden glossy-card rounded-[13px] border border-[#E2E8F0] p-[18px] min-h-[100px] flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Defined Roles</p>
-                    <p className="text-2xl font-bold text-[#17675F] font-mono tabular-nums mt-0.5">
-                      5
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#C9E6E0]/70 text-[#17675F] flex items-center justify-center">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">MFA Verified</p>
-                    <p className="text-2xl font-bold text-[#123E46] font-mono tabular-nums mt-0.5">
-                      {staffMembers.filter((s) => s.mfa !== "Pending Setup").length} / {staffMembers.length}
-                    </p>
-                  </div>
-                  <div className="w-10 h-10 rounded-full bg-[#E8F1EF] text-[#123E46] flex items-center justify-center">
-                    <CheckCircle2 className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-[#3F4947]">Audit Events (24h)</p>
-                    <p className="text-2xl font-bold text-[#6C3521] font-mono tabular-nums mt-0.5">
+                    <p className="text-[13px] font-medium text-[#64748B]">Audit Events</p>
+                    <p className="text-[27px] font-bold text-[#0F172A] tabular-nums leading-none mt-2">
                       {auditLog.length}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#FFDBCF] text-[#6C3521] flex items-center justify-center">
-                    <Settings className="w-5 h-5" />
+                  <div className="w-11 h-11 rounded-full bg-[#DBEAFE] text-[#2864F0] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
                   </div>
+                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#3B82F6]" />
                 </div>
               </div>
 
-              {/* Staff & Settings Sub-Navigation Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-[#BEC9C6] p-2.5">
-                <div className="flex flex-wrap gap-1.5">
+              {/* Settings Sub-Navigation */}
+              <div className="flex flex-wrap items-center justify-between gap-3 glossy-card rounded-[13px] border border-[#E2E8F0] p-[16px]">
+                <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      { id: "staff", label: `Staff Directory (${staffMembers.length})` },
-                      { id: "matrix", label: "Role Permissions" },
-                      { id: "audit", label: `Security Audit Log (${auditLog.length})` },
-                      { id: "switches", label: "Feature Switches" },
+                      { id: "switches", label: `Feature Switches (${customSwitchMeta.length})` },
+                      { id: "config", label: "Store Profile & GSTIN" },
+                      { id: "audit", label: `Activity Audit Log (${auditLog.length})` },
                     ] as const
                   ).map((t) => (
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => setStaffTab(t.id)}
-                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                        staffTab === t.id
-                          ? "bg-[#123E46] text-white"
-                          : "bg-[#F0F6F5] text-[#191C1C] hover:bg-[#C9E6E0]"
+                      onClick={() => setSettingsTab(t.id)}
+                      className={`h-[38px] px-4 rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
+                        settingsTab === t.id
+                          ? "glossy-btn-primary text-white"
+                          : "glossy-btn-white border border-[#CBD5E1] text-[#0F172A]"
                       }`}
                     >
                       {t.label}
@@ -3556,55 +3832,257 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* SUB-TAB 1: STAFF DIRECTORY */}
-              {staffTab === "staff" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">Team Accounts</h2>
-                    <span className="text-xs text-[#3F4947]">Hyderabad Hub &amp; Remote Ops</span>
+              {/* SUB-TAB 1: FEATURE SWITCHES (FULL CRUD) */}
+              {settingsTab === "switches" && (
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-5">
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                      Storefront Feature Switches
+                    </h2>
+                    <p className="text-[12px] text-[#64748B] mt-0.5">
+                      Toggle, create, or delete modular storefront flags.
+                    </p>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!newSwitchLabel.trim()) return;
+                      const key = `custom_${slugify(newSwitchLabel)}_${Date.now().toString().slice(-3)}`;
+                      setCustomSwitchMeta((prev) => [
+                        ...prev,
+                        {
+                          key,
+                          label: newSwitchLabel.trim(),
+                          desc: newSwitchDesc.trim() || "Custom storefront feature toggle",
+                        },
+                      ]);
+                      setFeatureSwitches((prev) => ({ ...prev, [key]: true }));
+                      addAudit(`Created feature switch "${newSwitchLabel.trim()}"`);
+                      showToast(`Added switch "${newSwitchLabel.trim()}"`);
+                      setNewSwitchLabel("");
+                      setNewSwitchDesc("");
+                    }}
+                    className="grid sm:grid-cols-3 gap-3 p-4 rounded-[12px] bg-[#F8FAFD] border border-[#E2E8F0]"
+                  >
+                    <input
+                      type="text"
+                      value={newSwitchLabel}
+                      onChange={(e) => setNewSwitchLabel(e.target.value)}
+                      placeholder="New switch title..."
+                      className="h-[38px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={newSwitchDesc}
+                      onChange={(e) => setNewSwitchDesc(e.target.value)}
+                      placeholder="Short description..."
+                      className="h-[38px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                    >
+                      + Add Feature Switch
+                    </button>
+                  </form>
+
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {customSwitchMeta.map(({ key, label, desc }) => {
+                      const val = Boolean(featureSwitches[key]);
+                      return (
+                        <div
+                          key={key}
+                          className="flex items-center justify-between gap-3 p-4 rounded-[12px] bg-[#F8FAFD] hover:bg-white border border-[#E2E8F0] transition-colors"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] font-semibold text-[#0F172A]">{label}</p>
+                            <p className="text-[12px] text-[#64748B] mt-0.5">{desc}</p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={val}
+                              onClick={() => {
+                                setFeatureSwitches((prev) => ({ ...prev, [key]: !val }));
+                                addAudit(`Toggled ${label} -> ${!val ? "Enabled" : "Disabled"}`);
+                              }}
+                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                                val ? "bg-[#2864F0]" : "bg-[#CBD5E1]"
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                                  val ? "translate-x-6" : "translate-x-1"
+                                }`}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCustomSwitchMeta((prev) => prev.filter((item) => item.key !== key));
+                                addAudit(`Removed feature switch "${label}"`);
+                                showToast(`Removed switch "${label}"`);
+                              }}
+                              className="w-7 h-7 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#FEE2E2] text-[#E54848] flex items-center justify-center cursor-pointer"
+                              title="Delete feature switch"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 2: STORE PROFILE & GSTIN */}
+              {settingsTab === "config" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addAudit(`Updated store configuration (${storeConfig.storeName})`);
+                    showToast("Store settings saved");
+                  }}
+                  className="glossy-card rounded-[13px] border border-[#E2E8F0] p-6 space-y-4"
+                >
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">Store Profile &amp; Tax Settings</h2>
+                    <p className="text-[12px] text-[#64748B] mt-0.5">
+                      Update store identity, support contact, and GST registration details.
+                    </p>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Store Name</label>
+                      <input
+                        type="text"
+                        value={storeConfig.storeName}
+                        onChange={(e) => setStoreConfig((s) => ({ ...s, storeName: e.target.value }))}
+                        className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Admin Email</label>
+                      <input
+                        type="email"
+                        value={storeConfig.supportEmail}
+                        onChange={(e) => setStoreConfig((s) => ({ ...s, supportEmail: e.target.value }))}
+                        className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Support Phone</label>
+                      <input
+                        type="text"
+                        value={storeConfig.supportPhone}
+                        onChange={(e) => setStoreConfig((s) => ({ ...s, supportPhone: e.target.value }))}
+                        className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">GSTIN</label>
+                      <input
+                        type="text"
+                        value={storeConfig.gstin}
+                        onChange={(e) => setStoreConfig((s) => ({ ...s, gstin: e.target.value.toUpperCase() }))}
+                        className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="submit"
+                      className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                    >
+                      Save Store Settings
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* SUB-TAB 3: ACTIVITY AUDIT LOG (FULL CRUD) */}
+              {settingsTab === "audit" && (
+                <div className="glossy-card rounded-[13px] border border-[#E2E8F0] overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 bg-white">
+                    <div>
+                      <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                        Activity Audit Log ({auditLog.length})
+                      </h2>
+                      <p className="text-[12px] text-[#64748B] mt-0.5">Admin Event Stream &amp; Manual Notes</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!auditNoteInput.trim()) return;
+                          addAudit(auditNoteInput.trim());
+                          setAuditNoteInput("");
+                          showToast("Added audit note");
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <input
+                          type="text"
+                          value={auditNoteInput}
+                          onChange={(e) => setAuditNoteInput(e.target.value)}
+                          placeholder="Log admin note..."
+                          className="h-[36px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[12px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="h-[36px] px-3 rounded-[9px] glossy-btn-primary text-white text-[12px] font-semibold cursor-pointer"
+                        >
+                          Add Note
+                        </button>
+                      </form>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportCsv(
+                            "admin-audit-log.csv",
+                            ["Timestamp", "Actor", "Action"],
+                            auditLog.map((e) => [e.at, e.actor, e.action])
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[12px] font-semibold cursor-pointer transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[#2864F0]" /> Export CSV
+                      </button>
+                    </div>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Staff Member</th>
-                          <th className="py-3 px-4">Role</th>
-                          <th className="py-3 px-4">Assigned Zone</th>
-                          <th className="py-3 px-4">MFA</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4 text-right">Action</th>
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                        <tr className="h-[54px] text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          <th className="px-5">Timestamp</th>
+                          <th className="px-4">Actor</th>
+                          <th className="px-4">Action</th>
+                          <th className="px-4">Event ID</th>
+                          <th className="px-5 text-right">Delete</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
-                        {staffMembers.map((s) => (
-                          <tr key={s.id} className="hover:bg-[#F7FBFA]">
-                            <td className="py-3 px-4">
-                              <p className="font-semibold text-[#191C1C]">{s.name}</p>
-                              <p className="font-mono text-xs text-[#3F4947]">{s.email}</p>
+                      <tbody className="divide-y divide-[#E2E8F0]">
+                        {auditLog.map((entry) => (
+                          <tr key={entry.id} className="bg-white hover:bg-[#F8FAFD] transition-colors">
+                            <td className="px-5 py-3.5 font-mono text-[12px] text-[#64748B] tabular-nums whitespace-nowrap">
+                              {entry.at}
                             </td>
-                            <td className="py-3 px-4 font-semibold text-xs sm:text-sm text-[#123E46]">
-                              {s.role}
+                            <td className="px-4 py-3.5 font-semibold text-[13px] text-[#0F172A] whitespace-nowrap">
+                              {entry.actor}
                             </td>
-                            <td className="py-3 px-4 text-xs sm:text-sm text-[#3F4947]">{s.zone}</td>
-                            <td className="py-3 px-4 text-xs font-semibold text-[#17675F]">{s.mfa}</td>
-                            <td className="py-3 px-4">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
-                                  s.active
-                                    ? "bg-[#C9E6E0] text-[#123E46]"
-                                    : "bg-[#FFDAD6] text-[#93000A]"
-                                }`}
-                              >
-                                {s.active ? "Active" : "Suspended"}
-                              </span>
-                            </td>
-                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <td className="px-4 py-3.5 text-[13px] text-[#0F172A]">{entry.action}</td>
+                            <td className="px-4 py-3.5 font-mono text-[12px] text-[#64748B]">{entry.id}</td>
+                            <td className="px-5 py-3.5 text-right">
                               <button
                                 type="button"
-                                onClick={() => handleToggleStaffStatus(s.id)}
-                                className="px-3.5 py-1.5 rounded-full bg-[#F0F6F5] hover:bg-[#B5DED7] text-[#191C1C] text-xs font-semibold cursor-pointer"
+                                onClick={() => setAuditLog((prev) => prev.filter((x) => x.id !== entry.id))}
+                                className="w-8 h-8 rounded-[8px] border border-[#E2E8F0] hover:bg-[#FEE2E2] text-[#E54848] inline-flex items-center justify-center cursor-pointer"
+                                title="Delete audit entry"
                               >
-                                {s.active ? "Suspend" : "Reactivate"}
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </td>
                           </tr>
@@ -3614,208 +4092,81 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
               )}
-
-              {/* SUB-TAB 2: ROLE PERMISSIONS MATRIX */}
-              {staffTab === "matrix" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                      Module Permission Matrix
-                    </h2>
-                    <span className="text-xs text-[#3F4947]">Click a permission badge to toggle access</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Module Capability</th>
-                          <th className="py-3 px-4 text-center">Owner</th>
-                          <th className="py-3 px-4 text-center">Manager</th>
-                          <th className="py-3 px-4 text-center">Aquarist</th>
-                          <th className="py-3 px-4 text-center">Packer</th>
-                          <th className="py-3 px-4 text-center">Accounts</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
-                        {permissionMatrix.map((row, rIdx) => (
-                          <tr key={row.cap} className="hover:bg-[#F7FBFA]">
-                            <td className="py-3 px-4 font-semibold text-[#191C1C]">{row.cap}</td>
-                            {row.perms.map((allowed, cIdx) => (
-                              <td key={`${row.cap}-${cIdx}`} className="py-3 px-4 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => handleTogglePermission(rIdx, cIdx)}
-                                  className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                                    allowed
-                                      ? "bg-[#C9E6E0] text-[#123E46]"
-                                      : "bg-[#F0F6F5] text-[#3F4947]"
-                                  }`}
-                                >
-                                  {allowed ? "Allowed" : "Restricted"}
-                                </button>
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* SUB-TAB 3: SECURITY AUDIT LOG */}
-              {staffTab === "audit" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] overflow-hidden">
-                  <div className="px-5 py-3.5 border-b border-[#E8F1EF] flex flex-wrap items-center justify-between gap-2 bg-[#F7FBFA]">
-                    <div>
-                      <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                        Security Audit Log ({auditLog.length})
-                      </h2>
-                      <p className="text-xs text-[#3F4947]">Immutable Admin Event Stream</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        exportCsv(
-                          "security-audit-log.csv",
-                          ["Timestamp", "Actor", "Action"],
-                          auditLog.map((e) => [e.at, e.actor, e.action])
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 bg-[#123E46] text-white text-xs font-semibold px-3.5 py-2 rounded-full cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" /> Export Audit CSV
-                    </button>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-[#BEC9C6] bg-[#F0F6F5] text-xs font-semibold uppercase tracking-wide text-[#3F4947]">
-                          <th className="py-3 px-4">Timestamp</th>
-                          <th className="py-3 px-4">Actor</th>
-                          <th className="py-3 px-4">Action</th>
-                          <th className="py-3 px-4">Event ID</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E8F1EF]">
-                        {auditLog.map((entry) => (
-                          <tr key={entry.id} className="hover:bg-[#F7FBFA]">
-                            <td className="py-3 px-4 font-mono text-xs text-[#3F4947] tabular-nums whitespace-nowrap">
-                              {entry.at}
-                            </td>
-                            <td className="py-3 px-4 font-semibold text-xs sm:text-sm text-[#123E46] whitespace-nowrap">
-                              {entry.actor}
-                            </td>
-                            <td className="py-3 px-4 text-xs sm:text-sm text-[#191C1C]">{entry.action}</td>
-                            <td className="py-3 px-4 font-mono text-xs text-[#3F4947]">{entry.id}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* SUB-TAB 4: PHASE 1 / PHASE 2 FEATURE SWITCHES */}
-              {staffTab === "switches" && (
-                <div className="bg-white rounded-xl border border-[#BEC9C6] p-6 space-y-4">
-                  <h2 className="font-extrabold text-lg text-[#123E46]">
-                    Phase 1 / Phase 2 Feature Switches
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Keep Phase 2 features hidden until Phase 1 launch customers are onboarded (PDF Page 4 &amp; 10).
-                  </p>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {Object.entries(featureSwitches).map(([k, val]) => (
-                      <label
-                        key={k}
-                        className="flex items-center justify-between p-3 rounded-xl bg-[#F7FBFA] border border-[#BEC9C6] text-sm font-semibold cursor-pointer"
-                      >
-                        <span>{k}</span>
-                        <input
-                          type="checkbox"
-                          checked={val}
-                          onChange={() => {
-                            setFeatureSwitches((prev) => ({ ...prev, [k]: !val }));
-                            addAudit(`Toggled feature switch ${k} -> ${!val}`);
-                          }}
-                          className="accent-[#004E47]"
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </main>
       </div>
 
-      {/* MODAL 1: ADD / EDIT PRODUCT MODAL (Stitch Design) */}
+      {/* MODAL 1: ADD / EDIT PRODUCT MODAL (FULL CRUD) */}
       {productModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-lg rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
-              <h2 className="font-headline font-bold text-lg text-[#191C1C]">
-                {productForm.editingId ? "Edit Product" : "Add New Product"}
-              </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-xl rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                  {productForm.editingId ? "Edit Product Details" : "Add New Product"}
+                </h2>
+                <p className="text-[12px] text-[#64748B] mt-0.5">
+                  Configure full product metadata, GST rate, pricing, stock, and storefront media.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setProductModalOpen(false)}
                 aria-label="Close product modal"
-                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSaveProduct} className="p-6 space-y-4 overflow-y-auto">
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                    Product Name (EN) *
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                    Product Name *
                   </label>
                   <input
                     type="text"
                     required
-                    value={productForm.nameEn}
-                    onChange={(e) => setProductForm((f) => ({ ...f, nameEn: e.target.value }))}
+                    value={productForm.name}
+                    onChange={(e) => setProductForm((f) => ({ ...f, name: e.target.value }))}
                     placeholder="e.g. Ultra-Clear Rimless 45L"
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                    Product Name (తెలుగు)
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                    Brand / Farm
                   </label>
                   <input
                     type="text"
-                    value={productForm.nameTe}
-                    onChange={(e) => setProductForm((f) => ({ ...f, nameTe: e.target.value }))}
-                    placeholder="Optional Telugu title"
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    value={productForm.brand}
+                    onChange={(e) => setProductForm((f) => ({ ...f, brand: e.target.value }))}
+                    placeholder="Sea Land Farm"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Category</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Category</label>
                   <select
                     value={productForm.category}
                     onChange={(e) => setProductForm((f) => ({ ...f, category: e.target.value as CategorySlug }))}
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    className="w-full py-[10px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                   >
                     {categories.map((c) => (
                       <option key={c.slug} value={c.slug}>
-                        {c.name.en}
+                        {c.name}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Availability</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Availability</label>
                   <select
                     value={productForm.availability}
                     onChange={(e) => {
@@ -3826,7 +4177,7 @@ export default function AdminDashboardPage() {
                         stock: val === "Out of Stock" ? 0 : val === "Low Stock" ? 3 : Math.max(f.stock, 12),
                       }));
                     }}
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    className="w-full py-[10px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                   >
                     <option value="In Stock">In Stock</option>
                     <option value="Low Stock">Low Stock</option>
@@ -3835,9 +4186,9 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Price (₹) *</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Price (₹) *</label>
                   <input
                     type="number"
                     min={1}
@@ -3846,11 +4197,11 @@ export default function AdminDashboardPage() {
                     onChange={(e) =>
                       setProductForm((f) => ({ ...f, priceRupees: Number(e.target.value) || 0 }))
                     }
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">MRP (₹)</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">MRP (₹)</label>
                   <input
                     type="number"
                     min={1}
@@ -3858,11 +4209,11 @@ export default function AdminDashboardPage() {
                     onChange={(e) =>
                       setProductForm((f) => ({ ...f, mrpRupees: Number(e.target.value) || 0 }))
                     }
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Stock Units</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Stock</label>
                   <input
                     type="number"
                     min={0}
@@ -3875,42 +4226,80 @@ export default function AdminDashboardPage() {
                         availability: s === 0 ? "Out of Stock" : s <= 4 ? "Low Stock" : "In Stock",
                       }));
                     }}
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">GST (%)</label>
+                  <select
+                    value={productForm.gstRatePercent}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, gstRatePercent: Number(e.target.value) }))
+                    }
+                    className="w-full py-[10px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-2.5 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                  >
+                    <option value={0}>0% (Live)</option>
+                    <option value={5}>5%</option>
+                    <option value={12}>12%</option>
+                    <option value={18}>18%</option>
+                  </select>
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
                     Short Spec (Shown under title)
                   </label>
                   <input
                     type="text"
                     value={productForm.spec}
                     onChange={(e) => setProductForm((f) => ({ ...f, spec: e.target.value }))}
-                    placeholder="e.g. 28L–38L • Freshwater • Peaceful"
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    placeholder="e.g. 28L • Freshwater"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">SKU Code</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">SKU Code</label>
                   <input
                     type="text"
                     value={productForm.sku}
                     onChange={(e) => setProductForm((f) => ({ ...f, sku: e.target.value }))}
                     placeholder="SLA-FISH-101"
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] p-4 space-y-3">
-                <label className="block text-xs font-semibold text-[#191C1C]">
+              <div>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                  Full Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={productForm.longDesc}
+                  onChange={(e) => setProductForm((f) => ({ ...f, longDesc: e.target.value }))}
+                  placeholder="Detailed product overview shown on product page..."
+                  className="w-full rounded-[9px] border border-[#CBD5E1] bg-white p-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-[12px] font-semibold text-[#0F172A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={productForm.isLiveAnimal}
+                  onChange={(e) => setProductForm((f) => ({ ...f, isLiveAnimal: e.target.checked }))}
+                  className="accent-[#2864F0]"
+                />
+                <span>Live Animal / Oxygen Packing Required</span>
+              </label>
+
+              <div className="rounded-[13px] border border-[#E2E8F0] bg-[#F8FAFD] p-4 space-y-3">
+                <label className="block text-[12px] font-semibold text-[#0F172A]">
                   Product Image (Choose from Media Library or Upload)
                 </label>
                 <div className="flex items-center gap-3">
-                  <div className="w-16 h-16 rounded-xl border border-[#BEC9C6] bg-white overflow-hidden shrink-0">
+                  <div className="w-[54px] h-[54px] rounded-[10px] border border-[#E2E8F0] bg-white overflow-hidden shrink-0">
                     <img
                       src={productForm.imageUrl}
                       alt="Product preview"
@@ -3921,7 +4310,7 @@ export default function AdminDashboardPage() {
                     <select
                       value={productForm.imageUrl}
                       onChange={(e) => setProductForm((f) => ({ ...f, imageUrl: e.target.value }))}
-                      className="w-full rounded-lg border border-[#BEC9C6] bg-white px-3 py-2 text-xs focus:border-[#004E47] focus:outline-none"
+                      className="w-full py-[8px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[12px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                     >
                       {mediaLibrary.map((m) => (
                         <option key={m.id} value={m.url}>
@@ -3943,23 +4332,23 @@ export default function AdminDashboardPage() {
                           showToast("Uploaded image attached to form");
                         })
                       }
-                      className="block w-full text-xs text-[#3F4947]"
+                      className="block w-full text-[12px] text-[#64748B] file:mr-3 file:h-[34px] file:px-3.5 file:rounded-[9px] file:border file:border-[#CBD5E1] file:bg-white file:text-[12px] file:font-semibold file:text-[#0F172A] hover:file:bg-[#EFF6FF] file:cursor-pointer"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2.5">
+              <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => setProductModalOpen(false)}
-                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs sm:text-sm font-semibold text-[#191C1C] hover:bg-[#F0F6F5] cursor-pointer"
+                  className="h-[38px] px-4 rounded-[9px] border border-[#CBD5E1] bg-white hover:bg-[#F3F5F9] text-[13px] font-semibold text-[#0F172A] cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-[#004E47] hover:bg-[#17675F] text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer transition-colors"
                 >
                   {productForm.editingId ? "Save Changes" : "Create Product"}
                 </button>
@@ -3969,18 +4358,18 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* MODAL 2: CHANGE / UPLOAD IMAGE MODAL (Stitch Design) */}
+      {/* MODAL 2: CHANGE / UPLOAD IMAGE MODAL */}
       {imageModalTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-xl rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-xl rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
               <div>
-                <h2 className="font-headline font-bold text-lg text-[#191C1C]">
+                <h2 className="text-[16px] font-semibold text-[#0F172A]">
                   {imageModalTarget.kind === "upload"
                     ? "Upload Photo to Media Library"
                     : `Change Image — ${imageModalTarget.title}`}
                 </h2>
-                <p className="text-xs text-[#3F4947]">
+                <p className="text-[12px] text-[#64748B] mt-0.5">
                   Upload a photo from your device or choose an existing store asset below.
                 </p>
               </div>
@@ -3988,7 +4377,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 onClick={() => setImageModalTarget(null)}
                 aria-label="Close image modal"
-                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3996,15 +4385,15 @@ export default function AdminDashboardPage() {
 
             <div className="p-6 space-y-5 overflow-y-auto">
               {/* Upload Zone */}
-              <div className="rounded-xl border-2 border-dashed border-[#BEC9C6] bg-[#F7FBFA] p-4 space-y-3">
+              <div className="rounded-[13px] border border-dashed border-[#CBD5E1] bg-[#F8FAFD] p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#C9E6E0] text-[#004E47] flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-[#EFF6FF] text-[#2864F0] flex items-center justify-center shrink-0">
                       <UploadCloud className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[#191C1C]">Upload Image File</p>
-                      <p className="text-xs text-[#3F4947]">JPG, PNG, SVG, or WebP from your computer</p>
+                      <p className="text-[13px] font-semibold text-[#0F172A]">Upload Image File</p>
+                      <p className="text-[12px] text-[#64748B]">JPG, PNG, SVG, or WebP from your computer</p>
                     </div>
                   </div>
                   <input
@@ -4016,28 +4405,28 @@ export default function AdminDashboardPage() {
                         if (!pendingUploadName) setPendingUploadName(fileName);
                       })
                     }
-                    className="text-xs text-[#3F4947] max-w-[220px]"
+                    className="text-[12px] text-[#64748B] max-w-[230px] file:mr-3 file:h-[34px] file:px-3.5 file:rounded-[9px] file:border file:border-[#CBD5E1] file:bg-white file:text-[12px] file:font-semibold file:text-[#0F172A] hover:file:bg-[#EFF6FF] file:cursor-pointer"
                   />
                 </div>
 
                 {pendingUploadUrl && (
-                  <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E8F1EF]">
+                  <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-[#E2E8F0]">
                     <img
                       src={pendingUploadUrl}
                       alt="Upload preview"
-                      className="w-14 h-14 rounded-lg object-cover border border-[#BEC9C6] bg-white"
+                      className="w-[54px] h-[54px] rounded-[10px] object-cover border border-[#E2E8F0] bg-white"
                     />
                     <input
                       type="text"
                       value={pendingUploadName}
                       onChange={(e) => setPendingUploadName(e.target.value)}
                       placeholder="Photo title (e.g. Red Discus Close-up)"
-                      className="flex-1 min-w-[160px] rounded-lg border border-[#BEC9C6] bg-white px-3 py-1.5 text-xs"
+                      className="flex-1 min-w-[160px] h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => handleApplyImageChoice(pendingUploadUrl, pendingUploadName)}
-                      className="px-4 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                      className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer transition-colors"
                     >
                       {imageModalTarget.kind === "upload" ? "Save to Library" : "Use Uploaded Photo"}
                     </button>
@@ -4048,7 +4437,7 @@ export default function AdminDashboardPage() {
               {/* Media Library Grid Picker */}
               {imageModalTarget.kind !== "upload" && (
                 <div className="space-y-2.5">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#3F4947]">
+                  <p className="text-[12px] font-semibold uppercase tracking-wider text-[#64748B]">
                     Or Pick from Store Media Library ({mediaLibrary.length})
                   </p>
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-64 overflow-y-auto pr-1">
@@ -4059,25 +4448,25 @@ export default function AdminDashboardPage() {
                           key={m.id}
                           type="button"
                           onClick={() => handleApplyImageChoice(m.url, m.name)}
-                          className={`group text-left rounded-xl border overflow-hidden transition cursor-pointer ${
+                          className={`group text-left rounded-[12px] border overflow-hidden transition-colors cursor-pointer ${
                             isCurrent
-                              ? "border-[#004E47] ring-2 ring-[#004E47]"
-                              : "border-[#BEC9C6] hover:border-[#004E47]"
+                              ? "border-[#2864F0] ring-2 ring-[#2864F0]"
+                              : "border-[#E2E8F0] hover:border-[#2864F0]"
                           }`}
                         >
-                          <div className="aspect-square bg-[#F0F6F5] relative overflow-hidden">
+                          <div className="aspect-square bg-[#F3F5F9] relative overflow-hidden">
                             <img
                               src={m.url}
                               alt={m.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition"
+                              className="w-full h-full object-cover"
                             />
                             {isCurrent && (
-                              <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#004E47] text-white flex items-center justify-center">
+                              <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#2864F0] text-white flex items-center justify-center">
                                 <Check className="w-3 h-3" />
                               </span>
                             )}
                           </div>
-                          <p className="p-1.5 text-[11px] font-medium text-[#191C1C] truncate bg-white">
+                          <p className="p-2 text-[11px] font-medium text-[#0F172A] leading-tight line-clamp-2 min-h-[38px] bg-white">
                             {m.name}
                           </p>
                         </button>
@@ -4091,56 +4480,50 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* MODAL 3: ADD CATEGORY MODAL */}
+      {/* MODAL 3: ADD / EDIT CATEGORY MODAL (FULL CRUD) */}
       {categoryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
-              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Add New Category</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-md rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                  {editingCatSlug ? "Edit Category" : "Add New Category"}
+                </h2>
+                <p className="text-[12px] text-[#64748B] mt-0.5">
+                  {editingCatSlug ? "Update category metadata and imagery." : "Create a storefront department."}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setCategoryModalOpen(false)}
                 aria-label="Close category modal"
-                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateCategory} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Category Name (EN) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newCategoryNameEn}
-                  onChange={(e) => setNewCategoryNameEn(e.target.value)}
-                  placeholder="e.g. Nano Hardscape Stones"
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleSaveCategory} className="p-6 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                    Telugu Name
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                    Category Name *
                   </label>
                   <input
                     type="text"
-                    value={newCategoryNameTe}
-                    onChange={(e) => setNewCategoryNameTe(e.target.value)}
-                    placeholder="Optional తెలుగు"
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                    required
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Nano Hardscape Stones"
+                    className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Group</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Group</label>
                   <select
                     value={newCategoryGroup}
                     onChange={(e) => setNewCategoryGroup(e.target.value as CategoryGroup)}
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                    className="w-full py-[10px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                   >
                     <option value="livestock">Livestock</option>
                     <option value="plant">Plant</option>
@@ -4153,7 +4536,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
                   Description
                 </label>
                 <input
@@ -4161,24 +4544,24 @@ export default function AdminDashboardPage() {
                   value={newCategoryDesc}
                   onChange={(e) => setNewCategoryDesc(e.target.value)}
                   placeholder="Dragon stone, Seiryu stone & driftwood layouts"
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                  className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
                   Cover Image
                 </label>
                 <div className="flex items-center gap-3">
                   <img
                     src={newCategoryImage}
                     alt="Category cover"
-                    className="w-12 h-12 rounded-lg object-cover border border-[#BEC9C6]"
+                    className="w-[54px] h-[54px] rounded-[10px] object-cover border border-[#E2E8F0]"
                   />
                   <select
                     value={newCategoryImage}
                     onChange={(e) => setNewCategoryImage(e.target.value)}
-                    className="flex-1 rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-xs"
+                    className="flex-1 py-[10px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[12px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                   >
                     {mediaLibrary.map((m) => (
                       <option key={m.id} value={m.url}>
@@ -4189,305 +4572,827 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2.5 border-t border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => setCategoryModalOpen(false)}
-                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-[#123E46] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer transition-colors"
                 >
-                  Create Category
+                  {editingCatSlug ? "Save Category" : "Create Category"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-      {/* MODAL 4: LOG QUARANTINE BATCH MODAL */}
-      {batchModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
-              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Log Quarantine Batch</h2>
+
+      {/* MODAL 4: EDIT MEDIA ASSET MODAL */}
+      {editingMedia && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-md rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+              <h2 className="text-[16px] font-semibold text-[#0F172A]">Edit Media Asset</h2>
               <button
                 type="button"
-                onClick={() => setBatchModalOpen(false)}
-                aria-label="Close batch modal"
-                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+                onClick={() => setEditingMedia(null)}
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <form onSubmit={handleCreateBatch} className="p-6 space-y-4">
+            <form onSubmit={handleSaveMediaEdit} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Species Name *
-                </label>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Title *</label>
                 <input
                   type="text"
                   required
-                  value={newBatchSpecies}
-                  onChange={(e) => setNewBatchSpecies(e.target.value)}
-                  placeholder="e.g. Anubias Nana Tissue Culture"
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  value={mediaEditName}
+                  onChange={(e) => setMediaEditName(e.target.value)}
+                  className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                    Quarantine Bay
-                  </label>
-                  <input
-                    type="text"
-                    value={newBatchBay}
-                    onChange={(e) => setNewBatchBay(e.target.value)}
-                    placeholder="FW-Bay 03"
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                    Initial Count
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={newBatchQty}
-                    onChange={(e) => setNewBatchQty(Number(e.target.value) || 1)}
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono"
-                  />
-                </div>
+              <div>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Category Tag</label>
+                <input
+                  type="text"
+                  value={mediaEditHint}
+                  onChange={(e) => setMediaEditHint(e.target.value)}
+                  className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                />
               </div>
+              <div>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Asset Path / URL</label>
+                <input
+                  type="text"
+                  value={mediaEditUrl}
+                  onChange={(e) => setMediaEditUrl(e.target.value)}
+                  className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[12px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2.5 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => setEditingMedia(null)}
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                >
+                  Save Asset
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: EDIT STOCK LEVEL MODAL */}
+      {stockEditTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-md rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#0F172A]">Edit Stock Level</h2>
+                <p className="text-[12px] text-[#64748B] mt-0.5">{stockEditTarget.productName} ({stockEditTarget.sku})</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStockEditTarget(null)}
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveStockEdit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">On-Hand Quantity</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={stockEditQty}
+                  onChange={(e) => setStockEditQty(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Adjustment Note</label>
+                <input
+                  type="text"
+                  value={stockEditNote}
+                  onChange={(e) => setStockEditNote(e.target.value)}
+                  className="w-full h-[42px] rounded-[9px] border border-[#CBD5E1] bg-white px-3.5 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2.5 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => setStockEditTarget(null)}
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                >
+                  Update Stock
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 8: CREATE / EDIT ORDER MODAL */}
+      {orderModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-lg rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white shrink-0">
+              <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                {editingOrder ? `Edit Order #${editingOrder.id}` : "Create Manual Order"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setOrderModalOpen(false)}
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveOrderModal} className="flex flex-col flex-1 min-h-0">
+              <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              {!editingOrder && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Customer Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={orderDraftName}
+                        onChange={(e) => setOrderDraftName(e.target.value)}
+                        className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Email Address *</label>
+                      <input
+                        type="email"
+                        required
+                        value={orderDraftEmail}
+                        onChange={(e) => setOrderDraftEmail(e.target.value)}
+                        className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Phone *</label>
+                      <input
+                        type="text"
+                        value={orderDraftPhone}
+                        onChange={(e) => setOrderDraftPhone(e.target.value)}
+                        className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Payment Method</label>
+                      <select
+                        value={orderDraftPayment}
+                        onChange={(e) => setOrderDraftPayment(e.target.value as PaymentMethod)}
+                        className="w-full py-[9px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                      >
+                        <option value="UPI">UPI</option>
+                        <option value="Card (Razorpay)">Card (Razorpay)</option>
+                        <option value="Net Banking">Net Banking</option>
+                        <option value="Wallet">Wallet</option>
+                        <option value="Cash on Delivery">Cash on Delivery</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Street Address</label>
+                    <input
+                      type="text"
+                      value={orderDraftLine1}
+                      onChange={(e) => setOrderDraftLine1(e.target.value)}
+                      className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">City *</label>
+                      <input
+                        type="text"
+                        required
+                        value={orderDraftCity}
+                        onChange={(e) => setOrderDraftCity(e.target.value)}
+                        className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">State</label>
+                      <input
+                        type="text"
+                        value={orderDraftState}
+                        onChange={(e) => setOrderDraftState(e.target.value)}
+                        className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">PIN Code</label>
+                      <input
+                        type="text"
+                        value={orderDraftPincode}
+                        onChange={(e) => setOrderDraftPincode(e.target.value)}
+                        className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="col-span-2">
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Product</label>
+                      <select
+                        value={orderDraftProductId}
+                        onChange={(e) => setOrderDraftProductId(e.target.value)}
+                        className="w-full py-[9px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-2.5 text-[12px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                      >
+                        {products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Qty</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={orderDraftQty}
+                        onChange={(e) => setOrderDraftQty(Math.max(1, Number(e.target.value) || 1))}
+                        className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">Supplier</label>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Order Status</label>
                 <select
-                  value={newBatchSupplier}
-                  onChange={(e) => setNewBatchSupplier(e.target.value)}
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                  value={orderDraftStatus}
+                  onChange={(e) => setOrderDraftStatus(e.target.value as OrderStatus)}
+                  className="w-full py-[9px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                 >
-                  {SUPPLIERS_LIST.map((sup) => (
-                    <option key={sup.id} value={sup.name}>
-                      {sup.name}
+                  {["Placed", "Confirmed", "In packing", "Packed", "Shipped", "Delivered", "Cancelled", "Returned"].map((st) => (
+                    <option key={st} value={st}>
+                      {st}
                     </option>
                   ))}
                 </select>
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Species Thumbnail
-                </label>
-                <div className="flex items-center gap-3">
-                  <img
-                    src={newBatchImage}
-                    alt="Batch preview"
-                    className="w-12 h-12 rounded-lg object-cover border border-[#BEC9C6]"
-                  />
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Dispatch Note</label>
+                <input
+                  type="text"
+                  value={orderDraftNote}
+                  onChange={(e) => setOrderDraftNote(e.target.value)}
+                  placeholder="Optional packing instructions..."
+                  className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                />
+              </div>
+              </div>
+
+              <div className="px-6 py-4 flex justify-end gap-2.5 border-t border-[#E2E8F0] bg-white shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setOrderModalOpen(false)}
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                >
+                  {editingOrder ? "Update Order" : "Create Order"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 8B: COMPLETE ORDER DETAILS (A TO Z) */}
+      {selectedOrderDetails && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/40 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-3xl rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 bg-white shrink-0">
+              <div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-[17px] font-bold text-[#0F172A]">
+                    Order #{selectedOrderDetails.id}
+                  </h2>
+                  <span className="font-mono text-[12px] text-[#64748B] bg-[#F3F5F9] px-2.5 py-0.5 rounded-full">
+                    {selectedOrderDetails.invoiceNumber}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#2864F0] text-[12px] font-semibold">
+                    {selectedOrderDetails.status}
+                  </span>
+                </div>
+                <p className="text-[12px] text-[#64748B] mt-0.5 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#2864F0]" />
+                  Placed: {new Date(selectedOrderDetails.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                  {" • "}
+                  {selectedOrderDetails.hasLiveAnimal ? "Live Aquatic Packing Required" : "Standard Dry Goods Dispatch"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderId(null)}
+                aria-label="Close complete order details"
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 overflow-y-auto flex-1 bg-[#F8FAFD]">
+              {/* Customer & Complete Shipping Details */}
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="bg-white rounded-[12px] border border-[#E2E8F0] p-4 space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    Customer &amp; Contact Information
+                  </p>
+                  <p className="text-[15px] font-bold text-[#0F172A]">
+                    {selectedOrderDetails.address.fullName}
+                  </p>
+                  <div className="space-y-1.5 text-[12.5px] text-[#334155]">
+                    <p className="flex items-center gap-2">
+                      <Mail className="w-3.5 h-3.5 text-[#2864F0] shrink-0" />
+                      <span>{selectedOrderDetails.customerEmail ?? "customer@sealand.in"}</span>
+                    </p>
+                    <p className="flex items-center gap-2 font-mono">
+                      <Phone className="w-3.5 h-3.5 text-[#2864F0] shrink-0" />
+                      <span>{selectedOrderDetails.address.phone}</span>
+                    </p>
+                    <div className="flex items-start gap-2 pt-1">
+                      <MapPin className="w-3.5 h-3.5 text-[#2864F0] shrink-0 mt-0.5" />
+                      <div>
+                        <span className="inline-block px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#2864F0] text-[10.5px] font-semibold uppercase mr-1.5">
+                          {selectedOrderDetails.address.label}
+                        </span>
+                        <span>
+                          {selectedOrderDetails.address.line1}
+                          {selectedOrderDetails.address.line2 ? `, ${selectedOrderDetails.address.line2}` : ""},{" "}
+                          {selectedOrderDetails.address.city}, {selectedOrderDetails.address.state} -{" "}
+                          <span className="font-mono font-semibold">{selectedOrderDetails.address.pincode}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-[12px] border border-[#E2E8F0] p-4 space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    Payment, Dispatch &amp; Order Status
+                  </p>
+                  <div className="space-y-1.5 text-[12.5px] text-[#334155]">
+                    <p className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[#64748B]">
+                        <CreditCard className="w-3.5 h-3.5 text-[#2864F0]" /> Payment Method
+                      </span>
+                      <span className="font-semibold text-[#0F172A]">{selectedOrderDetails.paymentMethod}</span>
+                    </p>
+                    <p className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[#64748B]">
+                        <Tag className="w-3.5 h-3.5 text-[#2864F0]" /> Coupon Applied
+                      </span>
+                      <span className="font-mono font-semibold text-[#0F172A]">
+                        {selectedOrderDetails.appliedCouponCode ?? "None"}
+                      </span>
+                    </p>
+                    <p className="flex items-start justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[#64748B] shrink-0">
+                        <FileText className="w-3.5 h-3.5 text-[#2864F0]" /> Order Note
+                      </span>
+                      <span className="text-right text-[#0F172A]">
+                        {selectedOrderDetails.orderNote || "No special delivery instructions"}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-[#E2E8F0]">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+                      Update Order Status
+                    </label>
+                    <select
+                      value={selectedOrderDetails.status}
+                      onChange={(e) => {
+                        const nextStatus = e.target.value as OrderStatus;
+                        updateOrderStatus(selectedOrderDetails.id, nextStatus);
+                        addAudit(`Updated order #${selectedOrderDetails.id} -> ${nextStatus}`);
+                        showToast(`Order #${selectedOrderDetails.id} -> ${nextStatus}`);
+                      }}
+                      className="w-full py-[8px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-semibold text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                    >
+                      {["Placed", "Confirmed", "In packing", "Packed", "Shipped", "Delivered", "Cancelled", "Returned"].map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Line Items Table */}
+              <div className="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+                  <p className="text-[13px] font-semibold text-[#0F172A]">
+                    Ordered Line Items ({selectedOrderDetails.items.length})
+                  </p>
+                </div>
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                    <tr className="h-[40px] text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+                      <th className="px-4">Product &amp; SKU</th>
+                      <th className="px-3">Qty</th>
+                      <th className="px-3">Unit Price</th>
+                      <th className="px-4 text-right">Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0]">
+                    {selectedOrderDetails.items.map((it, idx) => (
+                      <tr key={`${it.productId}-${idx}`} className="text-[12.5px]">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={it.image}
+                              alt={it.name}
+                              className="w-10 h-10 rounded-[8px] object-cover border border-[#E2E8F0] shrink-0"
+                            />
+                            <div>
+                              <p className="font-semibold text-[#0F172A]">{it.name}</p>
+                              <p className="text-[11.5px] text-[#64748B]">
+                                {it.variantLabel} • <span className="font-mono text-[#2864F0]">{it.sku}</span>
+                                {it.isLiveAnimal ? " • Live Arrival Guarantee" : ""}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 font-mono font-semibold text-[#0F172A]">×{it.quantity}</td>
+                        <td className="px-3 py-3 font-mono text-[#64748B]">{formatPaise(it.unitPricePaise)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-[#0F172A]">
+                          {formatPaise(it.unitPricePaise * it.quantity)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Financial Breakdown & Status History */}
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="bg-white rounded-[12px] border border-[#E2E8F0] p-4 space-y-2 text-[12.5px]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+                    Financial &amp; Tax Summary
+                  </p>
+                  <div className="flex justify-between text-[#64748B]">
+                    <span>Items Subtotal</span>
+                    <span className="font-mono text-[#0F172A]">{formatPaise(selectedOrderDetails.subtotalPaise)}</span>
+                  </div>
+                  <div className="flex justify-between text-[#64748B]">
+                    <span>Coupon Discount</span>
+                    <span className="font-mono text-[#15966B]">
+                      {selectedOrderDetails.discountPaise > 0
+                        ? `-${formatPaise(selectedOrderDetails.discountPaise)}`
+                        : "₹0"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[#64748B]">
+                    <span>Live Oxygen Packing Fee</span>
+                    <span className="font-mono text-[#0F172A]">{formatPaise(selectedOrderDetails.packingChargePaise)}</span>
+                  </div>
+                  <div className="flex justify-between text-[#64748B]">
+                    <span>GST Tax</span>
+                    <span className="font-mono text-[#0F172A]">{formatPaise(selectedOrderDetails.gstPaise)}</span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-[#E2E8F0] text-[14px] font-bold text-[#0F172A]">
+                    <span>Grand Total Paid</span>
+                    <span className="font-mono text-[#2864F0]">{formatPaise(selectedOrderDetails.totalPaise)}</span>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-[12px] border border-[#E2E8F0] p-4 space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+                    Order Status Timeline
+                  </p>
+                  <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                    {selectedOrderDetails.statusHistory.map((step, i) => (
+                      <div key={`${step.status}-${i}`} className="flex items-start justify-between gap-2 text-[12px]">
+                        <div>
+                          <span className="font-semibold text-[#0F172A]">{step.status}</span>
+                          <span className="text-[#64748B]"> • {step.by}</span>
+                        </div>
+                        <span className="font-mono text-[11px] text-[#64748B] shrink-0">{step.at}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {selectedOrderDetails.returnRequest && (
+                <div className="bg-[#FEF3C7]/40 rounded-[12px] border border-[#FDE68A] p-4 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12px] font-bold text-[#92400E]">
+                      Return Request {selectedOrderDetails.returnRequest.id} ({selectedOrderDetails.returnRequest.status})
+                    </p>
+                    <span className="font-mono text-[11.5px] text-[#92400E]">
+                      Submitted: {selectedOrderDetails.returnRequest.submittedAt}
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] text-[#0F172A]">{selectedOrderDetails.returnRequest.reason}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 flex flex-wrap justify-between gap-2 border-t border-[#E2E8F0] bg-white shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  showToast(`Prepared complete invoice & packing slip for #${selectedOrderDetails.id}`);
+                }}
+                className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-[#2864F0]" /> Print Order Invoice
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    openEditOrderModal(selectedOrderDetails);
+                  }}
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#2864F0] text-[13px] font-semibold cursor-pointer"
+                >
+                  Edit Status / Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderId(null)}
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 9: LOG / EDIT RETURN ORDER REQUEST MODAL */}
+      {returnModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-md rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+              <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                {returnEditMode ? `Edit Return Request (#${returnTargetOrderId})` : "Log Return Order Request"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setReturnModalOpen(false)}
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveReturnModal} className="p-6 space-y-4">
+              {!returnEditMode && (
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Order</label>
                   <select
-                    value={newBatchImage}
-                    onChange={(e) => setNewBatchImage(e.target.value)}
-                    className="flex-1 rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-xs"
+                    value={returnTargetOrderId}
+                    onChange={(e) => setReturnTargetOrderId(e.target.value)}
+                    className="w-full py-[9px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                   >
-                    {mediaLibrary.map((m) => (
-                      <option key={m.id} value={m.url}>
-                        {m.name}
+                    {orders.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        #{o.id} — {o.address.fullName}
                       </option>
                     ))}
                   </select>
                 </div>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBatchModalOpen(false)}
-                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
-                >
-                  Save Batch (Day 1/14)
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {/* MODAL 5: INVITE STAFF MEMBER MODAL */}
-      {inviteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
-              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Invite Staff Member</h2>
-              <button
-                type="button"
-                onClick={() => setInviteModalOpen(false)}
-                aria-label="Close invite modal"
-                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleInviteStaff} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={inviteName}
-                  onChange={(e) => setInviteName(e.target.value)}
-                  placeholder="e.g. Arunima Sen"
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Work Email *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="support@sealand.in"
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
-                />
-              </div>
-
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">Role</label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Return Status</label>
                   <select
-                    value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value)}
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                    value={returnStatus}
+                    onChange={(e) => setReturnStatus(e.target.value as ReturnRequest["status"])}
+                    className="w-full py-[9px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
                   >
-                    <option value="Owner">Owner</option>
-                    <option value="Store Manager">Store Manager</option>
-                    <option value="Aquarist">Aquarist</option>
-                    <option value="Packing Staff">Packing Staff</option>
-                    <option value="Accounts">Accounts</option>
+                    <option value="Requested">Requested</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Rejected">Rejected</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                    Assigned Zone
-                  </label>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Refund Amount (₹)</label>
                   <input
-                    type="text"
-                    value={inviteZone}
-                    onChange={(e) => setInviteZone(e.target.value)}
-                    placeholder="Quarantine Bay SW-02"
-                    className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm"
+                    type="number"
+                    min={0}
+                    value={returnRefundRupees}
+                    onChange={(e) => setReturnRefundRupees(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                   />
                 </div>
               </div>
-
-              <div className="pt-2 flex justify-end gap-2">
+              <div>
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Return Reason *</label>
+                <input
+                  type="text"
+                  required
+                  value={returnReason}
+                  onChange={(e) => setReturnReason(e.target.value)}
+                  placeholder="Customer return reason..."
+                  className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Photo Evidence</label>
+                  <input
+                    type="text"
+                    value={returnPhotoName}
+                    onChange={(e) => setReturnPhotoName(e.target.value)}
+                    className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[12px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Admin Notes</label>
+                  <input
+                    type="text"
+                    value={returnAdminNotes}
+                    onChange={(e) => setReturnAdminNotes(e.target.value)}
+                    placeholder="Pickup / inspection note..."
+                    className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[12.5px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="pt-2 flex justify-end gap-2.5 border-t border-[#E2E8F0]">
                 <button
                   type="button"
-                  onClick={() => setInviteModalOpen(false)}
-                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
+                  onClick={() => setReturnModalOpen(false)}
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
                 >
-                  Send Invite
+                  Save Return Request
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-      {/* MODAL 6: CREATE PROMO CODE MODAL */}
-      {promoModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#123E46]/60 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-[#BEC9C6] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#E8F1EF] flex items-center justify-between bg-[#F7FBFA]">
-              <h2 className="font-headline font-bold text-lg text-[#191C1C]">Create Promo Code</h2>
+
+      {/* MODAL 10: FINANCE ADD / EDIT MODAL */}
+      {finModalKind && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[3px]">
+          <div className="glossy-card w-full max-w-md rounded-[14px] border border-[#E2E8F0] shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+              <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                {finEditId ? "Edit" : "Add"}{" "}
+                {finModalKind === "invoice"
+                  ? "GST Invoice"
+                  : finModalKind === "payout"
+                  ? "Gateway Payout"
+                  : "DOA Credit Note"}
+              </h2>
               <button
                 type="button"
-                onClick={() => setPromoModalOpen(false)}
-                aria-label="Close promo modal"
-                className="w-8 h-8 rounded-full hover:bg-[#E8F1EF] flex items-center justify-center text-[#3F4947] cursor-pointer"
+                onClick={() => setFinModalKind(null)}
+                className="w-8 h-8 rounded-[9px] hover:bg-[#F3F5F9] flex items-center justify-center text-[#64748B] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <form onSubmit={handleCreatePromo} className="p-6 space-y-4">
+            <form onSubmit={handleSaveFinRow} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Promo Code *
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                  {finModalKind === "invoice"
+                    ? "Customer / State"
+                    : finModalKind === "payout"
+                    ? "Settlement Date"
+                    : "Order & Claim Reference"}
                 </label>
                 <input
                   type="text"
                   required
-                  value={newPromoCode}
-                  onChange={(e) => setNewPromoCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. MONSOON15"
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono uppercase focus:bg-white focus:border-[#004E47] focus:outline-none"
+                  value={finFieldA}
+                  onChange={(e) => setFinFieldA(e.target.value)}
+                  className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
                 />
+              </div>
+
+              {finModalKind === "credit" && (
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Reason</label>
+                  <input
+                    type="text"
+                    required
+                    value={finFieldB}
+                    onChange={(e) => setFinFieldB(e.target.value)}
+                    className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                    {finModalKind === "invoice"
+                      ? "Taxable (₹)"
+                      : finModalKind === "payout"
+                      ? "Gross (₹)"
+                      : "Refund Amount (₹)"}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={finNumA}
+                    onChange={(e) => setFinNumA(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                  />
+                </div>
+                {finModalKind !== "credit" && (
+                  <div>
+                    <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">
+                      {finModalKind === "invoice" ? "GST (₹)" : "Gateway Fee (₹)"}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={finNumB}
+                      onChange={(e) => setFinNumB(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full h-[40px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] font-mono text-[#0F172A] focus:border-[#2864F0] focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Offer Description *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newPromoOffer}
-                  onChange={(e) => setNewPromoOffer(e.target.value)}
-                  placeholder="e.g. 10% off Live Shrimp & Snails"
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm focus:bg-white focus:border-[#004E47] focus:outline-none"
-                />
+                <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Status</label>
+                <select
+                  value={finStatusField}
+                  onChange={(e) => setFinStatusField(e.target.value)}
+                  className="w-full py-[9px] leading-[20px] rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#2864F0] focus:outline-none cursor-pointer"
+                >
+                  {finModalKind === "invoice" ? (
+                    <>
+                      <option value="Pending Review">Pending Review</option>
+                      <option value="Verified">Verified</option>
+                    </>
+                  ) : finModalKind === "payout" ? (
+                    <>
+                      <option value="Pending Recon">Pending Recon</option>
+                      <option value="Reconciled">Reconciled</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="Approved">Approved</option>
+                      <option value="Settled">Settled</option>
+                    </>
+                  )}
+                </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#191C1C] mb-1">
-                  Minimum Order Value (₹)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={newPromoMinOrder}
-                  onChange={(e) => setNewPromoMinOrder(Number(e.target.value) || 0)}
-                  className="w-full rounded-lg border border-[#BEC9C6] bg-[#F0F6F5] px-3 py-2 text-sm font-mono focus:bg-white focus:border-[#004E47] focus:outline-none"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2.5 border-t border-[#E2E8F0]">
                 <button
                   type="button"
-                  onClick={() => setPromoModalOpen(false)}
-                  className="px-4 py-2 rounded-full border border-[#BEC9C6] text-xs font-semibold cursor-pointer"
+                  onClick={() => setFinModalKind(null)}
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-white border border-[#CBD5E1] text-[#0F172A] text-[13px] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-[#004E47] text-white text-xs font-semibold hover:bg-[#17675F] cursor-pointer"
+                  className="h-[38px] px-4 rounded-[9px] glossy-btn-primary text-white text-[13px] font-semibold cursor-pointer"
                 >
-                  Publish Promo Code
+                  Save Record
                 </button>
               </div>
             </form>
@@ -4500,9 +5405,9 @@ export default function AdminDashboardPage() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 bg-[#123E46] text-white px-5 py-3 rounded-full shadow-xl border border-white/15 flex items-center gap-2 text-xs sm:text-sm font-label font-semibold"
+          className="fixed bottom-6 right-6 z-50 glossy-card text-[#0F172A] px-4 py-3 rounded-[12px] shadow-lg border border-[#DBEAFE] flex items-center gap-2 text-[13px] font-semibold"
         >
-          <CheckCircle2 className="w-4 h-4 text-[#B5DED7] shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-[#2864F0] shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}

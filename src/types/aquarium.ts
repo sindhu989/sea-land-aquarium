@@ -1,10 +1,3 @@
-export type Language = "en" | "te";
-
-export interface BilingualText {
-  en: string;
-  te: string;
-}
-
 export type CategorySlug =
   | "freshwater-fish"
   | "marine-fish"
@@ -44,8 +37,8 @@ export type CategoryGroup =
 export interface CategoryItem {
   slug: CategorySlug;
   group: CategoryGroup;
-  name: BilingualText;
-  description: BilingualText;
+  name: string;
+  description: string;
   image: string;
   accentColor: string;
 }
@@ -62,7 +55,7 @@ export interface ProductVariant {
 }
 
 export interface SpeciesCareProfile {
-  commonName: BilingualText;
+  commonName: string;
   scientificName: string;
   family: string;
   waterType: "Freshwater" | "Marine" | "Brackish";
@@ -130,9 +123,9 @@ export interface ProductReview {
 export interface Product {
   id: string;
   slug: string;
-  name: BilingualText;
-  shortDesc: BilingualText;
-  longDesc: BilingualText;
+  name: string;
+  shortDesc: string;
+  longDesc: string;
   category: CategorySlug;
   brand: string;
   taxClassHsn: string;
@@ -214,7 +207,7 @@ export type PaymentMethod =
 export interface OrderItemSnapshot {
   productId: string;
   variantId: string;
-  name: BilingualText;
+  name: string;
   variantLabel: string;
   sku: string;
   quantity: number;
@@ -239,8 +232,10 @@ export interface ReturnRequest {
   id: string;
   submittedAt: string;
   reason: string;
-  status: "Requested" | "Approved" | "Completed";
+  status: "Requested" | "Approved" | "Rejected" | "Completed";
   photoName: string;
+  refundAmountPaise?: number;
+  adminNotes?: string;
 }
 
 export interface CustomerOrder {
@@ -250,6 +245,8 @@ export interface CustomerOrder {
   status: OrderStatus;
   hasLiveAnimal: boolean;
   paymentMethod: PaymentMethod;
+  customerEmail?: string;
+  appliedCouponCode?: string;
   address: CustomerAddress;
   orderNote?: string;
   items: OrderItemSnapshot[];
@@ -274,11 +271,11 @@ export interface BeginnerGuide {
   slug: string;
   readMinutes: number;
   level: "Beginner" | "Essential" | "Health" | "Daily Care" | "Maintenance";
-  title: BilingualText;
-  summary: BilingualText;
+  title: string;
+  summary: string;
   sections: {
-    heading: BilingualText;
-    body: BilingualText;
+    heading: string;
+    body: string;
   }[];
 }
 
@@ -300,4 +297,30 @@ export interface LivestockBatch {
   approvedToSell: boolean;
   image?: string;
   quarantineDay?: number;
+}
+
+export type CouponDiscountType = "percentage" | "flat" | "free_shipping";
+export type CouponScopeType = "all" | "categories" | "products";
+
+export interface CouponRule {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  maxDiscountRupees: number;
+  minOrderRupees: number;
+  scopeType: CouponScopeType;
+  categorySlugs: CategorySlug[];
+  productIds: string[];
+  excludeLiveAnimals: boolean;
+  firstOrderOnly: boolean;
+  autoApply: boolean;
+  usageLimit: number;
+  perCustomerLimit: number;
+  usedCount: number;
+  validFrom: string;
+  validUntil: string;
+  active: boolean;
 }

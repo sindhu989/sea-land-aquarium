@@ -4,18 +4,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-betta-halfmoon",
     slug: "sapphire-coral-halfmoon-betta",
-    name: {
-      en: "Sapphire Coral Halfmoon Betta (Male)",
-      te: "నీలపు-పగడపు హాఫ్‌మూన్ బెట్టా (మగ)",
-    },
-    shortDesc: {
-      en: "Quarantine-cleared show-grade Halfmoon Betta with 180-degree fin spread.",
-      te: "క్వారంటైన్ పూర్తయిన 180-డిగ్రీల రెక్కలతో ప్రదర్శన స్థాయి హాఫ్‌మూన్ బెట్టా.",
-    },
-    longDesc: {
-      en: "Hand-selected show-grade Betta splendens conditioned for 14 days in our dedicated heated vats. Individually bagged with pure oxygen and botanical Indian almond leaf extract to minimize stress during transit.",
-      te: "మా ప్రత్యేక హీటెడ్ వాట్లలో 14 రోజులు క్వారంటైన్ చేసిన షో-గ్రేడ్ బెట్టా చేప. ప్రయాణంలో ఒత్తిడిని తగ్గించేందుకు స్వచ్ఛమైన ఆక్సిజన్ మరియు బాదం ఆకు సారంతో ప్రత్యేకంగా ప్యాక్ చేయబడుతుంది.",
-    },
+    name: "Sapphire Coral Halfmoon Betta (Male)",
+    shortDesc: "Quarantine-cleared show-grade Halfmoon Betta with 180-degree fin spread.",
+    longDesc: "Hand-selected show-grade Betta splendens conditioned for 14 days in our dedicated heated vats. Individually bagged with pure oxygen and botanical Indian almond leaf extract to minimize stress during transit.",
     category: "freshwater-fish",
     brand: "Sea Land Bred",
     taxClassHsn: "030111",
@@ -53,7 +44,7 @@ export const PRODUCTS: Product[] = [
       },
     ],
     species: {
-      commonName: { en: "Halfmoon Siamese Fighting Fish", te: "హాఫ్‌మూన్ బెట్టా చేప" },
+      commonName: "Halfmoon Siamese Fighting Fish",
       scientificName: "Betta splendens",
       family: "Osphronemidae",
       waterType: "Freshwater",
@@ -75,7 +66,7 @@ export const PRODUCTS: Product[] = [
       cautionWith: ["Red Cherry Shrimp", "Harlequin Rasbora"],
       incompatibleWith: ["Male Betta", "Fin-nipping Barbs", "Guppies with long tails"],
     },
-    tags: ["betta", "halfmoon", "freshwater", "beginner", "కొట్లాట చేప", "బెట్టా"],
+    tags: ["betta", "halfmoon", "freshwater", "beginner"],
     rating: 4.9,
     reviewCount: 42,
     reviews: [
@@ -104,18 +95,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-neon-tetra",
     slug: "cardinal-neon-tetra-school",
-    name: {
-      en: "Neon Tetra School (Pack of 6)",
-      te: "నియాన్ టెట్రా గుంపు (6 చేపల ప్యాక్)",
-    },
-    shortDesc: {
-      en: "Peaceful electric-blue schooling fish ideal for planted freshwater tanks.",
-      te: "మొక్కల అక్వేరియంలకు అనువైన ప్రశాంతమైన నీలం-ఎరుపు గుంపు చేపలు.",
-    },
-    longDesc: {
-      en: "Active, peaceful shoalers bred in soft tropical water. Their iridescent cyan stripe glows under full-spectrum planted tank lighting.",
-      te: "మృదువైన మంచినీటిలో పెంచిన ప్రశాంతమైన గుంపు చేపలు. ప్లాంటెడ్ లైటింగ్ కింద వీటి నీలి రంగు గీత మెరుస్తుంది.",
-    },
+    name: "Neon Tetra School (Pack of 6)",
+    shortDesc: "Peaceful electric-blue schooling fish ideal for planted freshwater tanks.",
+    longDesc: "Active, peaceful shoalers bred in soft tropical water. Their iridescent cyan stripe glows under full-spectrum planted tank lighting.",
     category: "freshwater-fish",
     brand: "Sea Land Bred",
     taxClassHsn: "030111",
@@ -150,7 +132,7 @@ export const PRODUCTS: Product[] = [
       },
     ],
     species: {
-      commonName: { en: "Neon Tetra", te: "నియాన్ టెట్రా" },
+      commonName: "Neon Tetra",
       scientificName: "Paracheirodon innesi",
       family: "Characidae",
       waterType: "Freshwater",
@@ -172,7 +154,7 @@ export const PRODUCTS: Product[] = [
       cautionWith: ["Large Angelfish"],
       incompatibleWith: ["Oscar", "Flowerhorn", "Predatory Cichlids"],
     },
-    tags: ["neon", "tetra", "schooling", "planted", "టెట్రా"],
+    tags: ["neon", "tetra", "schooling", "planted"],
     rating: 4.8,
     reviewCount: 64,
     reviews: [
@@ -191,18 +173,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-turq-discus",
     slug: "blue-turquoise-discus",
-    name: {
-      en: "Blue Turquoise Discus (3.5 inch)",
-      te: "బ్లూ టర్కోయిస్ డిస్కస్ (3.5 అంగుళాలు)",
-    },
-    shortDesc: {
-      en: "King of freshwater aquariums, raised on clean mineral-balanced water.",
-      te: "మంచినీటి అక్వేరియంల రాజు, స్వచ్ఛమైన నీటిలో పెంచిన డిస్కస్ చేప.",
-    },
-    longDesc: {
-      en: "Captive-bred Stendker-lineage Blue Turquoise Discus conditioned on beef-heart mix and high-protein granules. Requires spacious warm planted tanks.",
-      te: "ఉత్తమ నాణ్యత కలిగిన బ్లూ టర్కోయిస్ డిస్కస్. పెద్ద వేడి మంచినీటి ట్యాంకుల కోసం అనువైనది.",
-    },
+    name: "Blue Turquoise Discus (3.5 inch)",
+    shortDesc: "King of freshwater aquariums, raised on clean mineral-balanced water.",
+    longDesc: "Captive-bred Stendker-lineage Blue Turquoise Discus conditioned on beef-heart mix and high-protein granules. Requires spacious warm planted tanks.",
     category: "freshwater-fish",
     brand: "Sea Land Select",
     taxClassHsn: "030111",
@@ -237,7 +210,7 @@ export const PRODUCTS: Product[] = [
       },
     ],
     species: {
-      commonName: { en: "Blue Turquoise Discus", te: "టర్కోయిస్ డిస్కస్" },
+      commonName: "Blue Turquoise Discus",
       scientificName: "Symphysodon aequifasciatus",
       family: "Cichlidae",
       waterType: "Freshwater",
@@ -259,7 +232,7 @@ export const PRODUCTS: Product[] = [
       cautionWith: ["Angelfish"],
       incompatibleWith: ["Tiger Barb", "African Cichlids"],
     },
-    tags: ["discus", "premium", "freshwater", "డిస్కస్"],
+    tags: ["discus", "premium", "freshwater"],
     rating: 4.9,
     reviewCount: 19,
     reviews: [],
@@ -267,18 +240,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-ocellaris-clownfish",
     slug: "captive-bred-ocellaris-clownfish",
-    name: {
-      en: "Captive-Bred Ocellaris Clownfish Pair",
-      te: "క్లౌన్‌ఫిష్ జత (సముద్రపు చేపలు)",
-    },
-    shortDesc: {
-      en: "Hardy reef-safe marine pair eating pellet food enthusiastically.",
-      te: "రీఫ్ ట్యాంకులకు పూర్తిగా సురక్షితమైన మరియు పెల్లెట్లు తినే క్లౌన్‌ఫిష్ జత.",
-    },
-    longDesc: {
-      en: "100% captive-bred Amphiprion ocellaris acclimated to standard 1.025 SG marine salinity and commercial marine pellets. Ideal first saltwater fish.",
-      te: "100% కాప్టివ్-బ్రెడ్ క్లౌన్‌ఫిష్ జత. సముద్రపు నీటి ట్యాంకుల ప్రారంభకులకు అత్యుత్తమ ఎంపిక.",
-    },
+    name: "Captive-Bred Ocellaris Clownfish Pair",
+    shortDesc: "Hardy reef-safe marine pair eating pellet food enthusiastically.",
+    longDesc: "100% captive-bred Amphiprion ocellaris acclimated to standard 1.025 SG marine salinity and commercial marine pellets. Ideal first saltwater fish.",
     category: "marine-fish",
     brand: "Ocean Hatchery",
     taxClassHsn: "030119",
@@ -314,7 +278,7 @@ export const PRODUCTS: Product[] = [
       },
     ],
     species: {
-      commonName: { en: "Ocellaris Clownfish", te: "ఆసిల్లారిస్ క్లౌన్‌ఫిష్" },
+      commonName: "Ocellaris Clownfish",
       scientificName: "Amphiprion ocellaris",
       family: "Pomacentridae",
       waterType: "Marine",
@@ -336,7 +300,7 @@ export const PRODUCTS: Product[] = [
       cautionWith: ["Maroon Clownfish"],
       incompatibleWith: ["Lionfish", "Large Triggerfish"],
     },
-    tags: ["clownfish", "marine", "saltwater", "nemo", "క్లౌన్‌ఫిష్"],
+    tags: ["clownfish", "marine", "saltwater", "nemo"],
     rating: 4.9,
     reviewCount: 31,
     reviews: [],
@@ -344,18 +308,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-zoanthid-coral",
     slug: "radiant-zoanthid-coral-frag",
-    name: {
-      en: "Aquacultured Zoanthid Coral Frag",
-      te: "జోయాంథిడ్ పగడపు ఫ్రాగ్",
-    },
-    shortDesc: {
-      en: "Beginner-friendly glowing reef polyps on ceramic frag plug.",
-      te: "రీఫ్ ట్యాంకుల ప్రారంభకులకు అనువైన ప్రకాశవంతమైన పగడపు ఫ్రాగ్.",
-    },
-    longDesc: {
-      en: "Pest-free, dipped and aquacultured Zoanthus colony frag with 6–10 vibrant polyps. Thrives under moderate reef LED flow and lighting.",
-      te: "తెగుళ్లు లేకుండా డిప్ చేసిన 6–10 పాలిప్‌ల ఆరోగ్యకరమైన జోయాంథిడ్ ఫ్రాగ్.",
-    },
+    name: "Aquacultured Zoanthid Coral Frag",
+    shortDesc: "Beginner-friendly glowing reef polyps on ceramic frag plug.",
+    longDesc: "Pest-free, dipped and aquacultured Zoanthus colony frag with 6–10 vibrant polyps. Thrives under moderate reef LED flow and lighting.",
     category: "corals-invertebrates",
     brand: "Reef Lab India",
     taxClassHsn: "030119",
@@ -381,7 +336,7 @@ export const PRODUCTS: Product[] = [
       },
     ],
     species: {
-      commonName: { en: "Zoanthid Polyp Coral", te: "జోయాంథిడ్ పగడం" },
+      commonName: "Zoanthid Polyp Coral",
       scientificName: "Zoanthus sociatus",
       family: "Zoanthidae",
       waterType: "Marine",
@@ -403,7 +358,7 @@ export const PRODUCTS: Product[] = [
       cautionWith: ["Peppermint Shrimp"],
       incompatibleWith: ["Butterflyfish", "Large Angelfish"],
     },
-    tags: ["coral", "zoanthid", "reef", "పగడం"],
+    tags: ["coral", "zoanthid", "reef"],
     rating: 4.7,
     reviewCount: 14,
     reviews: [],
@@ -411,18 +366,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-cherry-shrimp",
     slug: "fire-red-cherry-shrimp-colony",
-    name: {
-      en: "Fire Red Cherry Shrimp (Pack of 5)",
-      te: "ఫైర్ రెడ్ చెర్రీ రొయ్యలు (5 ప్యాక్)",
-    },
-    shortDesc: {
-      en: "Hard-working algae grazers that keep planted aquascapes spotless.",
-      te: "మొక్కల ట్యాంకుల్లో ఆల్గేను శుభ్రం చేసే ఎరుపు రంగు రొయ్యలు.",
-    },
-    longDesc: {
-      en: "High-grade Neocaridina davidi shrimp bred locally in Hyderabad tap-compatible parameters. Shipped with moss piece to hold onto in transit.",
-      te: "స్థానిక నీటి పరిస్థితులకు అలవాటుపడిన ఎర్ర చెర్రీ రొయ్యలు. ప్రయాణంలో పట్టుకునేందుకు మాస్ ముక్కతో పంపబడతాయి.",
-    },
+    name: "Fire Red Cherry Shrimp (Pack of 5)",
+    shortDesc: "Hard-working algae grazers that keep planted aquascapes spotless.",
+    longDesc: "High-grade Neocaridina davidi shrimp bred locally in Hyderabad tap-compatible parameters. Shipped with moss piece to hold onto in transit.",
     category: "shrimp-snails",
     brand: "Sea Land Bred",
     taxClassHsn: "030639",
@@ -456,7 +402,7 @@ export const PRODUCTS: Product[] = [
       },
     ],
     species: {
-      commonName: { en: "Red Cherry Shrimp", te: "రెడ్ చెర్రీ రొయ్య" },
+      commonName: "Red Cherry Shrimp",
       scientificName: "Neocaridina davidi",
       family: "Atyidae",
       waterType: "Freshwater",
@@ -478,7 +424,7 @@ export const PRODUCTS: Product[] = [
       cautionWith: ["Betta Fish"],
       incompatibleWith: ["Cichlids", "Goldfish", "Pufferfish"],
     },
-    tags: ["shrimp", "cherry shrimp", "algae eater", "రొయ్యలు"],
+    tags: ["shrimp", "cherry shrimp", "algae eater"],
     rating: 4.8,
     reviewCount: 53,
     reviews: [],
@@ -486,18 +432,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-anubias-nana",
     slug: "anubias-barteri-nana-potted",
-    name: {
-      en: "Anubias Barteri var. Nana (Tissue Culture / Potted)",
-      te: "అనుబియాస్ నానా నీటి మొక్క",
-    },
-    shortDesc: {
-      en: "Nearly indestructible low-light epiphyte plant — no CO2 needed.",
-      te: "తక్కువ వెలుతురులో పెరిగే, CO2 అవసరం లేని దృఢమైన నీటి మొక్క.",
-    },
-    longDesc: {
-      en: "Attach the rhizome to driftwood or Seiryu rock using thread or aquarium glue. Thick dark green leaves resist even curious community fish.",
-      te: "డ్రిఫ్ట్‌వుడ్ లేదా రాళ్లపై సులభంగా కట్టగలిగే మందపాటి ఆకుపచ్చ ఆకుల మొక్క.",
-    },
+    name: "Anubias Barteri var. Nana (Tissue Culture / Potted)",
+    shortDesc: "Nearly indestructible low-light epiphyte plant — no CO2 needed.",
+    longDesc: "Attach the rhizome to driftwood or Seiryu rock using thread or aquarium glue. Thick dark green leaves resist even curious community fish.",
     category: "aquatic-plants",
     brand: "Tropica Green",
     taxClassHsn: "060290",
@@ -535,7 +472,7 @@ export const PRODUCTS: Product[] = [
       growthRate: "Slow",
       placement: "Midground / Attached to hardscape",
     },
-    tags: ["anubias", "planted", "low tech", "మొక్కలు"],
+    tags: ["anubias", "planted", "low tech"],
     rating: 4.9,
     reviewCount: 77,
     reviews: [],
@@ -543,18 +480,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-rimless-starter-kit",
     slug: "sealand-45l-rimless-starter-kit",
-    name: {
-      en: "Sea Land 45L Ultra-Clear Rimless Starter Kit",
-      te: "సీ ల్యాండ్ 45L రిమ్‌లెస్ అక్వేరియం స్టార్టర్ కిట్",
-    },
-    shortDesc: {
-      en: "Complete low-iron glass tank + HOB filter + WRGB LED + water conditioner.",
-      te: "తక్కువ ఐరన్ గ్లాస్ ట్యాంక్ + ఫిల్టర్ + LED లైట్ + వాటర్ కండీషనర్ పూర్తి కిట్.",
-    },
-    longDesc: {
-      en: "Everything you need to start your first planted or community aquarium cleanly. Includes 6mm ultra-clear chamfered glass tank (45×30×34 cm), silent waterfall filter, 14W WRGB clip LED, leveling mat, and 100ml dechlorinator.",
-      te: "మీ మొదటి అక్వేరియం ప్రారంభించడానికి అవసరమైన అన్ని పరికరాలు ఒకే ప్యాక్‌లో.",
-    },
+    name: "Sea Land 45L Ultra-Clear Rimless Starter Kit",
+    shortDesc: "Complete low-iron glass tank + HOB filter + WRGB LED + water conditioner.",
+    longDesc: "Everything you need to start your first planted or community aquarium cleanly. Includes 6mm ultra-clear chamfered glass tank (45×30×34 cm), silent waterfall filter, 14W WRGB clip LED, leveling mat, and 100ml dechlorinator.",
     category: "aquariums-tanks",
     brand: "Sea Land Studio",
     taxClassHsn: "701399",
@@ -604,7 +532,7 @@ export const PRODUCTS: Product[] = [
         "Dose 5ml Sea Land AquaSafe dechlorinator and cycle for 7–14 days before adding fish.",
       ],
     },
-    tags: ["starter kit", "aquarium", "tank", "rimless", "ట్యాంక్"],
+    tags: ["starter kit", "aquarium", "tank", "rimless"],
     rating: 4.9,
     reviewCount: 38,
     reviews: [],
@@ -612,18 +540,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-canister-filter",
     slug: "aquaflow-pro-canister-filter-800",
-    name: {
-      en: "AquaFlow Pro 800 External Canister Filter",
-      te: "ఆక్వాఫ్లో ప్రో 800 కానిస్టర్ ఫిల్టర్",
-    },
-    shortDesc: {
-      en: "Whisper-quiet 3-stage biological & mechanical filtration for 80–220L tanks.",
-      te: "80–220 లీటర్ల ట్యాంకుల కోసం నిశ్శబ్ద 3-దశల బయాలజికల్ కానిస్టర్ ఫిల్టర్.",
-    },
-    longDesc: {
-      en: "Includes ceramic bio-rings, activated carbon, coarse/fine sponges, and quick-release valve block for drip-free maintenance.",
-      te: "సిరామిక్ బయో-రింగ్స్, స్పాంజ్ మీడియా మరియు త్వరిత వాల్వ్ బ్లాక్‌తో వస్తుంది.",
-    },
+    name: "AquaFlow Pro 800 External Canister Filter",
+    shortDesc: "Whisper-quiet 3-stage biological & mechanical filtration for 80–220L tanks.",
+    longDesc: "Includes ceramic bio-rings, activated carbon, coarse/fine sponges, and quick-release valve block for drip-free maintenance.",
     category: "filters-pumps",
     brand: "AquaFlow",
     taxClassHsn: "842121",
@@ -667,7 +586,7 @@ export const PRODUCTS: Product[] = [
         "Press the top priming button 4–5 times until hoses fill completely before powering on.",
       ],
     },
-    tags: ["filter", "canister", "pump", "ఫిల్టర్"],
+    tags: ["filter", "canister", "pump"],
     rating: 4.7,
     reviewCount: 24,
     reviews: [],
@@ -675,18 +594,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-wrgb-led",
     slug: "lumenreef-wrgb-planted-led",
-    name: {
-      en: "LumenScaper WRGB Smart Planted LED",
-      te: "ల్యూమెన్‌స్కేపర్ WRGB ప్లాంటెడ్ LED లైట్",
-    },
-    shortDesc: {
-      en: "App-controlled sunrise/sunset spectrum for vivid fish & carpeting plants.",
-      te: "మొక్కల పెరుగుదలకు మరియు చేపల రంగుల కోసం స్మార్ట్ WRGB LED.",
-    },
-    longDesc: {
-      en: "Anodized aluminium heatsink body with extendable brackets and built-in 24-hour ramp timer.",
-      te: "24-గంటల టైమర్ మరియు అడ్జస్టబుల్ బ్రాకెట్‌లతో అల్యూమినియం LED లైట్.",
-    },
+    name: "LumenScaper WRGB Smart Planted LED",
+    shortDesc: "App-controlled sunrise/sunset spectrum for vivid fish & carpeting plants.",
+    longDesc: "Anodized aluminium heatsink body with extendable brackets and built-in 24-hour ramp timer.",
     category: "lighting",
     brand: "LumenScaper",
     taxClassHsn: "940542",
@@ -728,7 +638,7 @@ export const PRODUCTS: Product[] = [
         "Start with 6 hours/day photoperiod at 65% intensity for newly planted tanks.",
       ],
     },
-    tags: ["led", "lighting", "wrgb", "లైట్"],
+    tags: ["led", "lighting", "wrgb"],
     rating: 4.8,
     reviewCount: 28,
     reviews: [],
@@ -736,18 +646,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-quartz-heater",
     slug: "thermostable-quartz-heater-100w",
-    name: {
-      en: "ThermoStable Precision Quartz Heater",
-      te: "థర్మోస్టేబుల్ క్వార్ట్జ్ అక్వేరియం హీటర్",
-    },
-    shortDesc: {
-      en: "Shatter-resistant 2mm quartz glass with +/- 0.5°C thermostat dial.",
-      te: "ఖచ్చితమైన ఉష్ణోగ్రత నియంత్రణతో షాటర్-రెసిస్టెంట్ క్వార్ట్జ్ హీటర్.",
-    },
-    longDesc: {
-      en: "Fully submersible heater ideal for tropical Betta, Discus, and community aquariums during cooler nights and monsoon dips.",
-      te: "చలికాలం మరియు వర్షాకాలంలో ట్యాంక్ ఉష్ణోగ్రతను స్థిరంగా ఉంచే పూర్తిగా నీటిలో మునిగే హీటర్.",
-    },
+    name: "ThermoStable Precision Quartz Heater",
+    shortDesc: "Shatter-resistant 2mm quartz glass with +/- 0.5°C thermostat dial.",
+    longDesc: "Fully submersible heater ideal for tropical Betta, Discus, and community aquariums during cooler nights and monsoon dips.",
     category: "heaters-chillers",
     brand: "ThermoStable",
     taxClassHsn: "851610",
@@ -788,7 +689,7 @@ export const PRODUCTS: Product[] = [
         "Mount near filter outflow for even heat distribution.",
       ],
     },
-    tags: ["heater", "temperature", "betta", "హీటర్"],
+    tags: ["heater", "temperature", "betta"],
     rating: 4.6,
     reviewCount: 19,
     reviews: [],
@@ -796,18 +697,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-co2-kit",
     slug: "pressurized-co2-regulator-kit",
-    name: {
-      en: "BioScape Pressurized CO2 Solenoid & Diffuser Kit",
-      te: "బయోస్కేప్ CO2 రెగ్యులేటర్ & డిఫ్యూజర్ కిట్",
-    },
-    shortDesc: {
-      en: "Dual-gauge solenoid regulator with bubble counter and ceramic diffuser.",
-      te: "డ్యూయల్-గేజ్ సోలనాయిడ్ రెగ్యులేటర్, బబుల్ కౌంటర్ మరియు సిరామిక్ డిఫ్యూజర్.",
-    },
-    longDesc: {
-      en: "Automate CO2 injection synced to your light timer for dense, algae-free aquatic carpeting plants.",
-      te: "మీ లైట్ టైమర్‌తో ఆటోమేటిక్‌గా పనిచేసే CO2 సెటప్.",
-    },
+    name: "BioScape Pressurized CO2 Solenoid & Diffuser Kit",
+    shortDesc: "Dual-gauge solenoid regulator with bubble counter and ceramic diffuser.",
+    longDesc: "Automate CO2 injection synced to your light timer for dense, algae-free aquatic carpeting plants.",
     category: "air-pumps-co2",
     brand: "BioScape",
     taxClassHsn: "848180",
@@ -848,18 +740,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-aquasoil",
     slug: "volcanic-planted-aquasoil-9l",
-    name: {
-      en: "TerraPlant Active Volcanic Aquasoil",
-      te: "టెర్రాప్లాంట్ యాక్టివ్ అక్వాసాయిల్",
-    },
-    shortDesc: {
-      en: "Nutrient-rich buffered soil granules that gently lower pH to 6.5.",
-      te: "నీటి pHను 6.5కి తగ్గించి మొక్కలకు పోషకాలు అందించే అక్వాసాయిల్.",
-    },
-    longDesc: {
-      en: "Baked porous volcanic soil holds roots securely without clouding water. Ideal for shrimp, tetras, and lush carpeting plants.",
-      te: "రొయ్యలు, టెట్రాలు మరియు మొక్కల పెరుగుదలకు అత్యుత్తమ సబ్‌స్ట్రేట్.",
-    },
+    name: "TerraPlant Active Volcanic Aquasoil",
+    shortDesc: "Nutrient-rich buffered soil granules that gently lower pH to 6.5.",
+    longDesc: "Baked porous volcanic soil holds roots securely without clouding water. Ideal for shrimp, tetras, and lush carpeting plants.",
     category: "substrate-decor",
     brand: "TerraPlant",
     taxClassHsn: "253090",
@@ -898,18 +781,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-fish-food-pellets",
     slug: "colorboost-micro-pellets-100g",
-    name: {
-      en: "ColorBoost Spirulina & Krill Micro-Pellets",
-      te: "కలర్‌బూస్ట్ స్పిరులినా & క్రిల్ చేపల ఆహారం",
-    },
-    shortDesc: {
-      en: "Slow-sinking daily nutrition with astaxanthin for Bettas, Tetras & Guppies.",
-      te: "బెట్టా, టెట్రా, గప్పీల కోసం సహజ రంగును పెంచే రోజువారీ పెల్లెట్ ఆహారం.",
-    },
-    longDesc: {
-      en: "Clean non-clouding formula rich in Antarctic krill, spirulina, garlic extract, and stabilized Vitamin C.",
-      te: "నీటిని కలుషితం చేయని ప్రోటీన్ సమృద్ధ చేపల ఆహారం.",
-    },
+    name: "ColorBoost Spirulina & Krill Micro-Pellets",
+    shortDesc: "Slow-sinking daily nutrition with astaxanthin for Bettas, Tetras & Guppies.",
+    longDesc: "Clean non-clouding formula rich in Antarctic krill, spirulina, garlic extract, and stabilized Vitamin C.",
     category: "fish-food",
     brand: "Sea Land Nutrition",
     taxClassHsn: "230990",
@@ -947,7 +821,7 @@ export const PRODUCTS: Product[] = [
       ingredients: "Antarctic krill meal (38%), fish meal, spirulina, wheat germ, garlic, astaxanthin, vitamins A/D3/E/C.",
       feedingGuide: "Feed 2–3 micro-pellets per small fish once or twice daily. Remove uneaten food after 3 minutes.",
     },
-    tags: ["fish food", "pellets", "betta food", "ఆహారం"],
+    tags: ["fish food", "pellets", "betta food"],
     rating: 4.9,
     reviewCount: 89,
     reviews: [],
@@ -955,18 +829,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-aquasafe-medicine",
     slug: "aquasafe-dechlorinator-ich-shield",
-    name: {
-      en: "AquaSafe Prime Water Conditioner & Stress Shield",
-      te: "ఆక్వాసేఫ్ ప్రైమ్ వాటర్ కండీషనర్",
-    },
-    shortDesc: {
-      en: "Instant chlorine, chloramine & ammonia detoxifier for water changes.",
-      te: "నీటి మార్పు సమయంలో క్లోరిన్ & అమ్మోనియాను తక్షణమే తొలగించే ద్రావణం.",
-    },
-    longDesc: {
-      en: "Concentrated 5ml-per-200L formula that protects fish slime coats during water changes and new tank setup. Sealed bottle; not returnable once opened.",
-      te: "కొత్త ట్యాంక్ సెటప్ మరియు నీటి మార్పులలో చేపలకు రక్షణ కల్పించే వాటర్ కండీషనర్.",
-    },
+    name: "AquaSafe Prime Water Conditioner & Stress Shield",
+    shortDesc: "Instant chlorine, chloramine & ammonia detoxifier for water changes.",
+    longDesc: "Concentrated 5ml-per-200L formula that protects fish slime coats during water changes and new tank setup. Sealed bottle; not returnable once opened.",
     category: "water-care-medicines",
     brand: "Sea Land Care",
     taxClassHsn: "382499",
@@ -1002,7 +867,7 @@ export const PRODUCTS: Product[] = [
       dosage: "1 ml per 40 litres (or 5 ml per 200 litres) during every water change.",
       notReturnableOnceOpened: true,
     },
-    tags: ["dechlorinator", "water conditioner", "medicine", "మందు"],
+    tags: ["dechlorinator", "water conditioner", "medicine"],
     rating: 4.9,
     reviewCount: 62,
     reviews: [],
@@ -1010,18 +875,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-master-test-kit",
     slug: "freshwater-master-water-test-kit",
-    name: {
-      en: "Master 5-in-1 Liquid Water Test Kit",
-      te: "మాస్టర్ 5-ఇన్-1 నీటి పరీక్ష కిట్",
-    },
-    shortDesc: {
-      en: "800+ precision liquid tests for pH, High-Range pH, Ammonia, Nitrite & Nitrate.",
-      te: "pH, అమ్మోనియా, నైట్రైట్ మరియు నైట్రేట్ పరీక్షించే ఖచ్చితమైన టెస్ట్ కిట్.",
-    },
-    longDesc: {
-      en: "Includes 4 glass test tubes with snap caps, laminated color charts, and droppers to monitor nitrogen cycle safely.",
-      te: "నైట్రోజన్ సైకిల్‌ను సురక్షితంగా పర్యవేక్షించేందుకు 4 గాజు టెస్ట్ ట్యూబ్‌లతో వస్తుంది.",
-    },
+    name: "Master 5-in-1 Liquid Water Test Kit",
+    shortDesc: "800+ precision liquid tests for pH, High-Range pH, Ammonia, Nitrite & Nitrate.",
+    longDesc: "Includes 4 glass test tubes with snap caps, laminated color charts, and droppers to monitor nitrogen cycle safely.",
     category: "test-kits",
     brand: "AquaLab",
     taxClassHsn: "382200",
@@ -1053,7 +909,7 @@ export const PRODUCTS: Product[] = [
         "Add reagent drops vertically, cap, shake as directed, and compare under natural daylight.",
       ],
     },
-    tags: ["test kit", "ammonia", "nitrogen cycle", "టెస్ట్ కిట్"],
+    tags: ["test kit", "ammonia", "nitrogen cycle"],
     rating: 4.8,
     reviewCount: 22,
     reviews: [],
@@ -1061,18 +917,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-pond-uv-pump",
     slug: "koi-pond-uv-clarifier-pump",
-    name: {
-      en: "Koi Pond Submersible Pump + 18W UV Clarifier",
-      te: "కోయి పాండ్ పంప్ + 18W UV క్లారిఫైయర్",
-    },
-    shortDesc: {
-      en: "Clears green pond water algae within 7 days with fountain nozzle kit.",
-      te: "ఆకుపచ్చ పాండ్ ఆల్గేను 7 రోజుల్లో శుభ్రం చేసే UV పంప్ కిట్.",
-    },
-    longDesc: {
-      en: "Built for outdoor garden Koi ponds up to 4,000 litres with thermal overload protection.",
-      te: "4,000 లీటర్ల వరకు ఉన్న కోయి పాండ్లకు అనువైనది.",
-    },
+    name: "Koi Pond Submersible Pump + 18W UV Clarifier",
+    shortDesc: "Clears green pond water algae within 7 days with fountain nozzle kit.",
+    longDesc: "Built for outdoor garden Koi ponds up to 4,000 litres with thermal overload protection.",
     category: "pond-supplies",
     brand: "KoiPro",
     taxClassHsn: "841370",
@@ -1114,18 +961,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-cleaning-tool-set",
     slug: "aquascape-stainless-cleaning-toolkit",
-    name: {
-      en: "5-in-1 Aquascape Stainless Tool & Magnetic Scrubber Set",
-      te: "5-ఇన్-1 అక్వాస్కేప్ స్టెయిన్‌లెస్ క్లీనింగ్ టూల్ సెట్",
-    },
-    shortDesc: {
-      en: "Curved scissors, pinsettes, sand flattener, siphon & floating magnet cleaner.",
-      te: "కత్తెర, ట్వీజర్లు, గ్రావెల్ సైఫన్ మరియు మాగ్నెటిక్ గ్లాస్ స్క్రబ్బర్.",
-    },
-    longDesc: {
-      en: "304 marine-grade stainless steel tools in a zippered travel pouch plus non-scratch magnetic glass algae scraper.",
-      te: "తుప్పు పట్టని స్టెయిన్‌లెస్ స్టీల్ టూల్స్ మరియు మాగ్నెటిక్ స్క్రబ్బర్.",
-    },
+    name: "5-in-1 Aquascape Stainless Tool & Magnetic Scrubber Set",
+    shortDesc: "Curved scissors, pinsettes, sand flattener, siphon & floating magnet cleaner.",
+    longDesc: "304 marine-grade stainless steel tools in a zippered travel pouch plus non-scratch magnetic glass algae scraper.",
     category: "cleaning-tools",
     brand: "Sea Land Studio",
     taxClassHsn: "821300",
@@ -1156,18 +994,9 @@ export const PRODUCTS: Product[] = [
   {
     id: "prod-tank-maintenance-service",
     slug: "monthly-aquarium-setup-maintenance",
-    name: {
-      en: "Professional Tank Aquascaping & Monthly Care Visit",
-      te: "ప్రొఫెషనల్ ట్యాంక్ అక్వాస్కేపింగ్ & నెలవారీ నిర్వహణ సేవ",
-    },
-    shortDesc: {
-      en: "On-site water chemistry audit, glass & filter service, and plant trimming.",
-      te: "మీ ఇంటి వద్దే నీటి పరీక్ష, ఫిల్టర్ క్లీనింగ్ మరియు మొక్కల ట్రిమ్మింగ్ సేవ.",
-    },
-    longDesc: {
-      en: "Booked by appointment in Hyderabad & Vijayawada metro areas. Includes 30% remineralized water change, canister rinsing, and livestock health check.",
-      te: "హైదరాబాద్ & విజయవాడ నగరాలలో మా నిపుణుల ద్వారా పూర్తి అక్వేరియం నిర్వహణ.",
-    },
+    name: "Professional Tank Aquascaping & Monthly Care Visit",
+    shortDesc: "On-site water chemistry audit, glass & filter service, and plant trimming.",
+    longDesc: "Booked by appointment in Hyderabad & Vijayawada metro areas. Includes 30% remineralized water change, canister rinsing, and livestock health check.",
     category: "aquarium-services",
     brand: "Sea Land Services",
     taxClassHsn: "998599",
@@ -1197,7 +1026,7 @@ export const PRODUCTS: Product[] = [
         stock: 99,
       },
     ],
-    tags: ["service", "maintenance", "aquascaping", "సేవలు"],
+    tags: ["service", "maintenance", "aquascaping"],
     rating: 5.0,
     reviewCount: 16,
     reviews: [],

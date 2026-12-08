@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ShoppingCart, Star, Heart } from "lucide-react";
 import type { Product } from "@/types/aquarium";
 import { useStore } from "@/context/StoreContext";
-import { calcDiscountPercent, formatPaise, tText } from "@/lib/format";
+import { calcDiscountPercent, formatPaise } from "@/lib/format";
 
 export function ProductCard({
   product,
@@ -14,7 +14,7 @@ export function ProductCard({
   product: Product;
   layout?: "grid" | "list";
 }) {
-  const { lang, categories, addToCart, wishlists, toggleWishlistItem } = useStore();
+  const { categories, addToCart, wishlists, toggleWishlistItem } = useStore();
   const primaryVariant = product.variants[0];
   const discount = calcDiscountPercent(primaryVariant.mrpPaise, primaryVariant.pricePaise);
   const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
@@ -24,11 +24,11 @@ export function ProductCard({
   const defaultWishlist = wishlists[0];
   const isWishlisted = defaultWishlist?.productIds.includes(product.id);
   const catObj = categories.find((c) => c.slug === product.category);
-  const catLabel = catObj ? tText(catObj.name, lang) : product.brand;
+  const catLabel = catObj ? catObj.name : product.brand;
 
   const specLine = product.species
     ? `${product.species.scientificName} • ${product.species.minTankLitres}L+ Tank`
-    : tText(product.shortDesc, lang);
+    : product.shortDesc;
 
   if (layout === "list") {
     return (
@@ -39,7 +39,7 @@ export function ProductCard({
         >
           <img
             src={product.images[0]}
-            alt={tText(product.name, lang)}
+            alt={product.name}
             className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
           />
           {discount > 0 && (
@@ -61,7 +61,7 @@ export function ProductCard({
             </div>
             <Link href={`/product/${product.slug}`}>
               <h3 className="font-title font-semibold text-base text-light-on-surface hover:text-light-primary transition">
-                {tText(product.name, lang)}
+                {product.name}
               </h3>
             </Link>
             <p className="font-body text-sm text-light-on-surface-variant line-clamp-2">{specLine}</p>
@@ -129,7 +129,7 @@ export function ProductCard({
           <Link href={`/product/${product.slug}`} className="block w-full h-full">
             <img
               src={product.images[0]}
-              alt={tText(product.name, lang)}
+              alt={product.name}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
           </Link>
@@ -144,7 +144,7 @@ export function ProductCard({
             <button
               type="button"
               onClick={() => toggleWishlistItem(defaultWishlist.id, product.id)}
-              aria-label={`Toggle wishlist for ${product.name.en}`}
+              aria-label={`Toggle wishlist for ${product.name}`}
               className="absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/95 text-deep-ocean shadow-xs hover:bg-aqua transition-colors cursor-pointer"
             >
               <Heart
@@ -172,7 +172,7 @@ export function ProductCard({
 
           <Link href={`/product/${product.slug}`}>
             <h3 className="font-title font-semibold text-base text-light-on-surface group-hover:text-light-primary transition-colors line-clamp-2">
-              {tText(product.name, lang)}
+              {product.name}
             </h3>
           </Link>
 

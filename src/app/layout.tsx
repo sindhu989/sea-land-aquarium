@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Alata, Source_Code_Pro, Noto_Sans_Telugu } from "next/font/google";
+import { Instrument_Sans, Alata, Source_Code_Pro } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import { Header } from "@/components/Header";
@@ -23,12 +23,6 @@ const sourceCodePro = Source_Code_Pro({
   weight: ["500", "600", "700"],
 });
 
-const notoTelugu = Noto_Sans_Telugu({
-  variable: "--font-noto-telugu",
-  subsets: ["telugu"],
-  weight: ["400", "500", "600", "700"],
-});
-
 export const metadata: Metadata = {
   title: "Sea Land Aquarium — Discover Your Underwater World",
   description:
@@ -43,7 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSans.variable} ${alata.variable} ${sourceCodePro.variable} ${notoTelugu.variable} h-full antialiased`}
+      className={`${instrumentSans.variable} ${alata.variable} ${sourceCodePro.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-light-surface text-light-on-surface font-body">
         <StoreProvider>

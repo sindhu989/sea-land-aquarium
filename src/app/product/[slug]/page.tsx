@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { PACKING_STEPS } from "@/data/guides";
 import { useStore } from "@/context/StoreContext";
-import { calcDiscountPercent, formatPaise, tText } from "@/lib/format";
+import { calcDiscountPercent, formatPaise } from "@/lib/format";
 import { ui } from "@/data/i18n";
 import { ProductCard } from "@/components/ProductCard";
 
@@ -35,7 +35,7 @@ export default function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { lang, products, categories, addToCart, wishlists, toggleWishlistItem, showToast } = useStore();
+  const { products, categories, addToCart, wishlists, toggleWishlistItem, showToast } = useStore();
   const product = products.find((p) => p.slug === slug);
 
   const [selectedVariantId, setSelectedVariantId] = useState(product?.variants[0]?.id ?? "");
@@ -93,7 +93,7 @@ export default function ProductDetailPage({
           label: `${name} (Compatible)`,
           ok: true,
           badge: "Compatible",
-          note: `${name} shares compatible water parameters and temperament with ${tText(product.name, lang)} (${product.species?.tempRange}, pH ${product.species?.pHRange}).`,
+          note: `${name} shares compatible water parameters and temperament with ${product.name} (${product.species?.tempRange}, pH ${product.species?.pHRange}).`,
         })),
         ...product.species.cautionWith.map((name) => ({
           key: `caution-${name}`,
@@ -107,7 +107,7 @@ export default function ProductDetailPage({
           label: `${name} (Conflict Risk)`,
           ok: false,
           badge: "Incompatible",
-          note: `Do not house ${name} together with ${tText(product.name, lang)} due to aggression, fin nipping, or water parameter mismatch.`,
+          note: `Do not house ${name} together with ${product.name} due to aggression, fin nipping, or water parameter mismatch.`,
         })),
       ]
     : [];
@@ -144,12 +144,12 @@ export default function ProductDetailPage({
           {categoryObj && (
             <>
               <Link href={`/shop?category=${categoryObj.slug}`} className="hover:text-[#004E47]">
-                {tText(categoryObj.name, lang)}
+                {categoryObj.name}
               </Link>
               <ChevronRight className="w-3.5 h-3.5" />
             </>
           )}
-          <span className="text-[#191C1C] truncate">{tText(product.name, lang)}</span>
+          <span className="text-[#191C1C] truncate">{product.name}</span>
         </nav>
 
         {/* Product Hero Split */}
@@ -162,7 +162,7 @@ export default function ProductDetailPage({
             >
               <img
                 src={product.images[activeImageIdx] ?? product.images[0]}
-                alt={tText(product.name, lang)}
+                alt={product.name}
                 className={`w-full h-full object-cover transition duration-500 ${
                   zoomed ? "scale-150" : "group-hover:scale-105"
                 }`}
@@ -212,7 +212,7 @@ export default function ProductDetailPage({
             <div className="flex flex-wrap items-center gap-2">
               {categoryObj && (
                 <span className="px-3 py-1 rounded-full bg-[#C9E6E0] text-[#123E46] font-label text-xs font-semibold">
-                  {tText(categoryObj.name, lang)}
+                  {categoryObj.name}
                 </span>
               )}
               {product.flags.isLiveAnimal && product.batchCode ? (
@@ -234,7 +234,7 @@ export default function ProductDetailPage({
 
             <div>
               <h1 className="font-headline font-bold text-2xl sm:text-[34px] text-[#191C1C] leading-tight">
-                {tText(product.name, lang)}
+                {product.name}
               </h1>
               {product.species && (
                 <p className="text-sm italic text-[#3F4947] mt-1">
@@ -278,7 +278,7 @@ export default function ProductDetailPage({
             </div>
 
             <p className="font-body text-base text-[#3F4947] leading-relaxed max-w-prose">
-              {tText(product.longDesc, lang)}
+              {product.longDesc}
             </p>
 
             {/* Variants */}
@@ -339,7 +339,7 @@ export default function ProductDetailPage({
                 className="flex-1 min-w-48 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#004E47] hover:bg-[#17675F] disabled:bg-[#D5E5E2] text-white font-label text-sm font-semibold transition-colors cursor-pointer"
               >
                 <ShoppingCart className="w-4 h-4" />
-                <span>{variant.stock > 0 ? ui("addToCart", lang) : ui("outOfStock", lang)}</span>
+                <span>{variant.stock > 0 ? ui("addToCart") : ui("outOfStock")}</span>
               </button>
 
               {defaultWishlist && (
@@ -583,7 +583,7 @@ export default function ProductDetailPage({
                   <p><strong>Feeding Guide:</strong> {product.food.feedingGuide}</p>
                 </div>
               ) : (
-                <p className="text-sm text-[#3F4947]">{tText(product.longDesc, lang)}</p>
+                <p className="text-sm text-[#3F4947]">{product.longDesc}</p>
               )}
             </div>
           )}
@@ -716,7 +716,7 @@ export default function ProductDetailPage({
                           className="rounded border-[#6F7977] accent-[#004E47]"
                         />
                         <span className="font-body text-sm text-[#191C1C] truncate">
-                          {tText(bp.name, lang)}
+                          {bp.name}
                         </span>
                       </span>
                       <span className="font-mono text-xs font-semibold text-[#123E46] shrink-0 tabular-nums">
@@ -851,11 +851,11 @@ export default function ProductDetailPage({
             </div>
             <div className="space-y-3">
               {PACKING_STEPS.map((st, idx) => (
-                <div key={st.title.en} className="p-3.5 rounded-xl bg-[#F0F6F5] border border-[#BEC9C6]">
+                <div key={st.title} className="p-3.5 rounded-xl bg-[#F0F6F5] border border-[#BEC9C6]">
                   <p className="font-title font-semibold text-sm text-[#123E46]">
-                    {idx + 1}. {tText(st.title, lang)}
+                    {idx + 1}. {st.title}
                   </p>
-                  <p className="text-xs text-[#3F4947] mt-1">{tText(st.detail, lang)}</p>
+                  <p className="text-xs text-[#3F4947] mt-1">{st.detail}</p>
                 </div>
               ))}
             </div>

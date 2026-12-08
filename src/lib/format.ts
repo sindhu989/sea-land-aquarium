@@ -1,4 +1,4 @@
-import type { Language, BilingualText, CartItem, Product, ProductVariant } from "@/types/aquarium";
+import type { CartItem, Product, ProductVariant } from "@/types/aquarium";
 
 /** Formats integer paise into Indian Rupee display (e.g. 49900 -> "₹499"). */
 export function formatPaise(paise: number): string {
@@ -13,10 +13,6 @@ export function formatPaise(paise: number): string {
 export function calcDiscountPercent(mrpPaise: number, pricePaise: number): number {
   if (mrpPaise <= 0 || pricePaise >= mrpPaise) return 0;
   return Math.round(((mrpPaise - pricePaise) / mrpPaise) * 100);
-}
-
-export function tText(text: BilingualText, lang: Language): string {
-  return lang === "te" ? text.te : text.en;
 }
 
 /** Returns an in-stock larger tank variant and any undersized tanks in the cart to replace when a fish exceeds tank size limits. */

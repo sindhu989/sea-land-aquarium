@@ -23,16 +23,14 @@ import {
   ShoppingCart,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { formatPaise, tText } from "@/lib/format";
+import { formatPaise } from "@/lib/format";
 import type { CustomerOrder, DoaClaim } from "@/types/aquarium";
 
 type AccountTab = "orders" | "doa" | "aquariums" | "wishlists" | "addresses" | "profile";
 
 export default function AccountPage() {
   const {
-    lang,
     products,
-    setLang,
     profile,
     updateProfile,
     addresses,
@@ -168,7 +166,7 @@ export default function AccountPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl sm:text-2xl font-extrabold text-[#123E46]">
-                {lang === "te" ? `నా ఖాతా • ${profile.name}` : profile.name}
+                {profile.name}
               </h1>
               <span className="bg-[#C9E6E0] text-[#123E46] text-xs font-bold px-3 py-0.5 rounded-full">
                 Aquarist Club Member
@@ -366,12 +364,12 @@ export default function AccountPage() {
                           <div className="flex items-center gap-3.5 min-w-0">
                             <img
                               src={item.image}
-                              alt={tText(item.name, lang)}
+                              alt={item.name}
                               className="w-16 h-16 rounded-lg object-cover bg-[#F0F6F5] shrink-0"
                             />
                             <div className="min-w-0">
                               <p className="font-semibold text-sm text-[#123E46] truncate">
-                                {item.quantity}× {tText(item.name, lang)}
+                                {item.quantity}× {item.name}
                               </p>
                               <p className="text-xs text-[#49635F] mt-0.5">
                                 {item.variantLabel} • SKU: {item.sku}
@@ -798,13 +796,13 @@ export default function AccountPage() {
                             <div className="aspect-[4/3] bg-[#F0F6F5] relative overflow-hidden">
                               <img
                                 src={prod.images[0]}
-                                alt={tText(prod.name, lang)}
+                                alt={prod.name}
                                 className="w-full h-full object-cover"
                               />
                               <button
                                 type="button"
                                 onClick={() => toggleWishlistItem(wl.id, prod.id)}
-                                aria-label={`Remove ${tText(prod.name, lang)} from ${wl.name}`}
+                                aria-label={`Remove ${prod.name} from ${wl.name}`}
                                 className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 text-slate-500 hover:text-rose-600 flex items-center justify-center shadow-xs cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -819,7 +817,7 @@ export default function AccountPage() {
                                   href={`/product/${prod.slug}`}
                                   className="font-bold text-sm text-[#123E46] hover:text-[#004E47] line-clamp-2"
                                 >
-                                  {tText(prod.name, lang)}
+                                  {prod.name}
                                 </Link>
                               </div>
                               <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E8F1EF]">
@@ -963,7 +961,7 @@ export default function AccountPage() {
                 className="grid sm:grid-cols-2 gap-4"
               >
                 <h2 className="sm:col-span-2 font-extrabold text-lg text-[#123E46]">
-                  Profile, Language &amp; Privacy
+                  Profile &amp; Privacy
                 </h2>
                 <div>
                   <label className="block text-xs font-bold text-slate-500 mb-1">Full Name</label>
@@ -983,7 +981,7 @@ export default function AccountPage() {
                     className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-500 mb-1">Email</label>
                   <input
                     type="email"
@@ -991,17 +989,6 @@ export default function AccountPage() {
                     onChange={(e) => setProfEmail(e.target.value)}
                     className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Preferred Language</label>
-                  <select
-                    value={lang}
-                    onChange={(e) => setLang(e.target.value as "en" | "te")}
-                    className="w-full rounded-xl border border-[#BEC9C6] bg-[#F7FBFA] px-3 py-2 text-sm"
-                  >
-                    <option value="en">English</option>
-                    <option value="te">తెలుగు (Telugu)</option>
-                  </select>
                 </div>
                 <div className="sm:col-span-2">
                   <button
@@ -1060,7 +1047,7 @@ export default function AccountPage() {
             <div className="border-t border-b border-[#E8F1EF] py-3 space-y-2 text-xs">
               {invoiceOrder.items.map((it) => (
                 <div key={it.sku} className="flex justify-between">
-                  <span>{it.quantity}× {it.name.en} ({it.sku})</span>
+                  <span>{it.quantity}× {it.name} ({it.sku})</span>
                   <span className="font-bold">{formatPaise(it.unitPricePaise * it.quantity)}</span>
                 </div>
               ))}

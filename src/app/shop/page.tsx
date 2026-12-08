@@ -14,7 +14,6 @@ import {
   SearchX,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { tText } from "@/lib/format";
 import { ProductCard } from "@/components/ProductCard";
 
 type PriceRangeKey = "all" | "under-500" | "500-1500" | "1500-3000" | "above-3000";
@@ -29,7 +28,7 @@ function matchesPriceRange(priceRupees: number, range: PriceRangeKey): boolean {
 }
 
 function ShopCatalogInner({ searchParams }: { searchParams: ReadonlyURLSearchParams }) {
-  const { lang, products, categories } = useStore();
+  const { products, categories } = useStore();
 
   const initialCategory = searchParams.get("category") ?? "all";
   const initialQuery = searchParams.get("q") ?? "";
@@ -73,9 +72,8 @@ function ShopCatalogInner({ searchParams }: { searchParams: ReadonlyURLSearchPar
 
       if (q) {
         const hay = [
-          p.name.en,
-          p.name.te,
-          p.shortDesc.en,
+          p.name,
+          p.shortDesc,
           p.brand,
           p.species?.scientificName ?? "",
           ...p.tags,
@@ -180,7 +178,7 @@ function ShopCatalogInner({ searchParams }: { searchParams: ReadonlyURLSearchPar
   const activeChips: string[] = [];
   if (selectedCategory !== "all") {
     const cat = categories.find((c) => c.slug === selectedCategory);
-    if (cat) activeChips.push(tText(cat.name, lang));
+    if (cat) activeChips.push(cat.name);
   }
   if (priceRange !== "all") {
     const labels: Record<PriceRangeKey, string> = {
@@ -259,7 +257,7 @@ function ShopCatalogInner({ searchParams }: { searchParams: ReadonlyURLSearchPar
                   onChange={() => setSelectedCategory(c.slug)}
                   className="accent-[#004E47]"
                 />
-                <span className="text-sm text-[#191C1C] truncate">{tText(c.name, lang)}</span>
+                <span className="text-sm text-[#191C1C] truncate">{c.name}</span>
               </span>
               <span className="font-mono text-xs text-[#3F4947] tabular-nums">{categoryCounts[c.slug] ?? 0}</span>
             </label>
@@ -445,15 +443,8 @@ function ShopCatalogInner({ searchParams }: { searchParams: ReadonlyURLSearchPar
             <div>
               <h1 className="font-headline font-bold text-2xl sm:text-[34px] text-[#191C1C]">
                 {selectedCategory !== "all"
-                  ? tText(
-                      categories.find((c) => c.slug === selectedCategory)?.name ?? {
-                        en: "Aquarium Product Catalog",
-                        te: "అక్వేరియం కేటలాగ్",
-                      },
-                      lang
-                    )
-                  : lang === "te"
-                  ? "అన్ని అక్వేరియం ఉత్పత్తులు"
+                  ? categories.find((c) => c.slug === selectedCategory)?.name ??
+                    "Aquarium Product Catalog"
                   : "Aquarium Product Catalog"}
               </h1>
               <p className="font-body text-sm text-[#3F4947] mt-1 max-w-2xl">

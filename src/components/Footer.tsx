@@ -4,12 +4,10 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Droplets } from "lucide-react";
-import { useStore } from "@/context/StoreContext";
 import { ui } from "@/data/i18n";
 
 export function Footer() {
   const pathname = usePathname();
-  const { lang } = useStore();
 
   if (pathname?.startsWith("/admin")) return null;
 
@@ -23,13 +21,11 @@ export function Footer() {
                 <Droplets className="w-5 h-5" />
               </span>
               <span className="font-headline font-semibold text-lg text-white">
-                {ui("brandName", lang)}
+                {ui("brandName")}
               </span>
             </div>
             <p className="font-body text-sm text-aqua leading-relaxed">
-              {lang === "te"
-                ? "ఆరోగ్యకరమైన మంచినీరు & సముద్రపు చేపలు, నీటి మొక్కలు, రిమ్‌లెస్ ట్యాంకులు మరియు ఖచ్చితమైన అక్వేరియం పరికరాల కోసం మీ విశ్వసనీయ స్టోర్."
-                : "Your trusted destination for healthy freshwater & marine fish, aquatic plants, rimless tanks, and precision aquarium equipment."}
+              Your trusted destination for healthy freshwater &amp; marine fish, aquatic plants, rimless tanks, and precision aquarium equipment.
             </p>
           </div>
 
@@ -48,7 +44,7 @@ export function Footer() {
             <ul className="flex flex-col gap-1.5 font-body text-sm text-aqua">
               <li><Link href="/shop?category=filters-pumps" className="hover:text-white transition">Filters &amp; Pumps</Link></li>
               <li><Link href="/shop?category=lighting" className="hover:text-white transition">Aquarium Lighting</Link></li>
-              <li><Link href="/learn" className="hover:text-white transition">Beginner Guides (EN / తెలుగు)</Link></li>
+              <li><Link href="/learn" className="hover:text-white transition">Beginner Guides</Link></li>
               <li><Link href="/calculators" className="hover:text-white transition">Tank &amp; Stocking Calculators</Link></li>
             </ul>
           </div>
@@ -59,7 +55,7 @@ export function Footer() {
               <li><Link href="/help" className="hover:text-white transition">Live Arrival Guarantee &amp; Packing</Link></li>
               <li><Link href="/account" className="hover:text-white transition">My Orders, DOA &amp; MyAquariums</Link></li>
               <li>support@sealandaquarium.in</li>
-              <li><Link href="/admin" className="hover:text-white font-semibold underline">Staff Admin Portal →</Link></li>
+              <li><Link href="/admin" className="hover:text-white font-semibold underline">Admin Portal →</Link></li>
             </ul>
           </div>
         </div>

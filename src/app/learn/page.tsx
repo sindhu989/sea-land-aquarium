@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   BookOpen,
   Clock,
-  Globe,
   Calculator,
   ArrowRight,
   ShieldCheck,
@@ -13,11 +12,8 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { BEGINNER_GUIDES, FAQ_ITEMS } from "@/data/guides";
-import { useStore } from "@/context/StoreContext";
-import { tText } from "@/lib/format";
 
 export default function LearnPage() {
-  const { lang, toggleLang } = useStore();
   const [activeGuideId, setActiveGuideId] = useState(
     BEGINNER_GUIDES[1]?.id ?? BEGINNER_GUIDES[0].id
   );
@@ -53,12 +49,10 @@ export default function LearnPage() {
           <div className="space-y-3 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C9E6E0] text-[#123E46] font-label text-xs font-semibold">
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Learn, Calculate &amp; Care • EN / తెలుగు</span>
+              <span>Learn, Calculate &amp; Care</span>
             </span>
             <h1 className="font-headline font-bold text-2xl sm:text-4xl text-[#191C1C] leading-tight">
-              {lang === "te"
-                ? "అక్వేరియం గైడ్స్, కాలిక్యులేటర్లు & లైవ్-అరైవల్ సహాయం"
-                : "Aquarium Guides, Calculators & Live-Arrival Help"}
+              Aquarium Guides, Calculators &amp; Live-Arrival Help
             </h1>
             <p className="font-body text-sm sm:text-base text-[#3F4947]">
               Everything you need to cycle your first tank, size your heater and filter accurately, and understand our 100% live-arrival guarantee.
@@ -66,14 +60,6 @@ export default function LearnPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#BEC9C6] bg-white hover:bg-[#C9E6E0] font-label text-xs sm:text-sm font-semibold text-[#123E46] cursor-pointer transition"
-            >
-              <Globe className="w-4 h-4 text-[#17675F]" />
-              <span>{lang === "en" ? "తెలుగులో చదవండి" : "Read in English"}</span>
-            </button>
             <a
               href="#guides"
               className="px-4 py-2 rounded-full bg-[#004E47] text-white hover:bg-[#17675F] font-label text-xs sm:text-sm font-semibold whitespace-nowrap transition"
@@ -132,10 +118,10 @@ export default function LearnPage() {
                     </span>
                   </div>
                   <h3 className="font-headline font-bold text-base text-[#191C1C] leading-snug">
-                    {tText(g.title, lang)}
+                    {g.title}
                   </h3>
                   <p className="font-body text-sm text-[#3F4947] leading-relaxed">
-                    {tText(g.summary, lang)}
+                    {g.summary}
                   </p>
                 </div>
 
@@ -162,7 +148,7 @@ export default function LearnPage() {
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8F1EF] pb-3">
             <h3 className="font-headline font-bold text-xl text-[#123E46]">
-              {tText(selectedGuide.title, lang)}
+              {selectedGuide.title}
             </h3>
             <span className="font-mono text-xs font-semibold text-[#17675F]">
               {selectedGuide.readMinutes} min read • {selectedGuide.level}
@@ -170,17 +156,17 @@ export default function LearnPage() {
           </div>
 
           <p className="font-body text-sm sm:text-base text-[#3F4947] bg-[#F7FBFA] border border-[#E8F1EF] rounded-xl p-4">
-            {tText(selectedGuide.summary, lang)}
+            {selectedGuide.summary}
           </p>
 
           <div className="space-y-4">
             {selectedGuide.sections.map((sec) => (
-              <div key={sec.heading.en} className="space-y-1.5">
+              <div key={sec.heading} className="space-y-1.5">
                 <h4 className="font-headline font-bold text-base text-[#191C1C]">
-                  {tText(sec.heading, lang)}
+                  {sec.heading}
                 </h4>
                 <p className="font-body text-sm sm:text-base text-[#3F4947] leading-relaxed max-w-3xl">
-                  {tText(sec.body, lang)}
+                  {sec.body}
                 </p>
               </div>
             ))}
@@ -351,15 +337,15 @@ export default function LearnPage() {
         <div className="space-y-2.5">
           {FAQ_ITEMS.map((item, idx) => (
             <details
-              key={item.q.en}
+              key={item.q}
               open={idx === 0}
               className="bg-white border border-[#BEC9C6] rounded-xl p-4 sm:p-5"
             >
               <summary className="font-headline font-semibold text-sm sm:text-base text-[#191C1C] cursor-pointer">
-                {tText(item.q, lang)}
+                {item.q}
               </summary>
               <p className="font-body text-sm text-[#3F4947] pt-2.5 leading-relaxed max-w-3xl">
-                {tText(item.a, lang)}
+                {item.a}
               </p>
             </details>
           ))}

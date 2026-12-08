@@ -54,12 +54,12 @@
   --color-light-outline: #6F7977;
   --color-light-outline-variant: #BEC9C6;
 
-  --font-display: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
-  --font-headline: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
-  --font-title: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
-  --font-label: var(--font-instrument-sans), var(--font-noto-telugu), sans-serif;
-  --font-body: var(--font-alata), var(--font-noto-telugu), sans-serif;
-  --font-sans: var(--font-alata), var(--font-noto-telugu), sans-serif;
+  --font-display: var(--font-instrument-sans), sans-serif;
+  --font-headline: var(--font-instrument-sans), sans-serif;
+  --font-title: var(--font-instrument-sans), sans-serif;
+  --font-label: var(--font-instrument-sans), sans-serif;
+  --font-body: var(--font-alata), sans-serif;
+  --font-sans: var(--font-alata), sans-serif;
   --font-mono: var(--font-source-code-pro), monospace;
 }
 
@@ -70,7 +70,7 @@ html {
 body {
   background: var(--light-surface);
   color: var(--foreground);
-  font-family: var(--font-alata), var(--font-noto-telugu), system-ui, sans-serif;
+  font-family: var(--font-alata), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -88,4 +88,65 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.admin-shell {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-inter), system-ui, sans-serif;
+  --font-headline: var(--font-inter), system-ui, sans-serif;
+  --font-title: var(--font-inter), system-ui, sans-serif;
+  --font-label: var(--font-inter), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  background-color: #F3F5F9;
+  background-image:
+    radial-gradient(circle at 14% 0%, rgba(40, 100, 240, 0.07) 0%, transparent 44%),
+    radial-gradient(circle at 88% 6%, rgba(219, 234, 254, 0.55) 0%, transparent 42%),
+    linear-gradient(180deg, #F8FAFD 0%, #F3F5F9 100%);
+  color: #0F172A;
+}
+
+.glossy-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(250, 251, 255, 0.96) 100%);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 8px 26px -10px rgba(15, 23, 42, 0.09),
+    0 2px 6px -1px rgba(40, 100, 240, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.glossy-sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(248, 250, 254, 0.97) 100%);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    4px 0 28px -12px rgba(15, 23, 42, 0.08),
+    inset -1px 0 0 rgba(226, 232, 240, 0.85);
+}
+
+.glossy-header {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 4px 18px -6px rgba(15, 23, 42, 0.06),
+    inset 0 -1px 0 rgba(226, 232, 240, 0.95);
+}
+
+.glossy-btn-primary {
+  background: linear-gradient(180deg, #3B76F6 0%, #2864F0 100%);
+  box-shadow:
+    0 3px 10px rgba(40, 100, 240, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+.glossy-btn-primary:hover {
+  background: linear-gradient(180deg, #2864F0 0%, #1E50D0 100%);
+}
+
+.glossy-btn-white {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  box-shadow:
+    0 1px 4px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+.glossy-btn-white:hover {
+  background: linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 100%);
 }
